@@ -24,39 +24,47 @@ function copy(text: string, label: string) {
 
 export function ResultsTable({ results, onOpen, selected, onSelect }: { results: Lead[]; onOpen: (l: Lead) => void; selected?: Set<number>; onSelect?: (id: number, v: boolean) => void }) {
   return <>
-    <div className="hidden overflow-x-auto rounded-lg border border-line bg-surface md:block">
-      <table className="w-full text-sm" data-testid="results-table">
-        <thead className="border-b border-line text-left text-xs text-muted">
+    <div className="hidden overflow-x-auto rounded-xl border border-line bg-surface shadow-card md:block">
+      <table className="w-full text-[13px]" data-testid="results-table">
+        <thead className="border-b border-line bg-sunken/60 text-left text-[11.5px] text-muted">
           <tr>{onSelect && <th className="w-8 px-3 py-2.5"><span className="sr-only">Select</span></th>}<th className="px-3 py-2.5 font-medium">Business</th><th className="px-3 py-2.5 font-medium">Opportunity</th><th className="px-3 py-2.5 font-medium">Website</th><th className="px-3 py-2.5 font-medium">Contact</th><th className="px-3 py-2.5 font-medium text-right">Distance</th><th className="px-3 py-2.5 font-medium">Verified</th><th className="px-3 py-2.5 font-medium"><span className="sr-only">Access</span></th></tr>
         </thead>
         <tbody>
-          {results.map((r) => <tr key={r.id} className="cursor-pointer border-b border-line last:border-0 hover:bg-ink/[.025]" onClick={() => onOpen(r)} data-testid="result-row">
-            {onSelect && <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${r.name}`} disabled={r.locked} checked={selected?.has(r.id) || false} onChange={(e) => onSelect(r.id, e.target.checked)} className="accent-[var(--color-sign)]" /></td>}
-            <td className="px-3 py-3"><button className="text-left font-medium hover:underline" onClick={(e) => { e.stopPropagation(); onOpen(r); }}>{r.name}</button>
-              <div className="text-xs text-muted">{r.categoryName || r.category}{r.city ? ` · ${r.city}, ${r.state}` : ` · ${r.state}`}</div></td>
-            <td className="px-3 py-3"><ScoreMeter score={r.score} confidence={r.confidence} /><div className="mt-1 flex max-w-72 flex-wrap gap-1">{r.opportunities.slice(0, 2).map((o: any) => <Badge key={o.code} tone="outline">{o.label}</Badge>)}{r.opportunities.length > 2 && <span className="text-xs text-muted">+{r.opportunities.length - 2}</span>}</div></td>
-            <td className="px-3 py-3"><WebsiteBadge status={r.websiteStatus} /></td>
-            <td className="px-3 py-3 text-muted"><ContactIcons has={r.has} />{!r.locked && r.phoneDisplay && <div className="mt-0.5 whitespace-nowrap text-ink">{r.phoneDisplay}</div>}</td>
-            <td className="px-3 py-3 text-right tabular-nums text-muted">{r.distanceMi != null ? `${r.distanceMi} mi` : '—'}</td>
-            <td className="px-3 py-3 text-xs text-muted">{relative(r.lastVerified)}</td>
-            <td className="px-3 py-3 text-right">{r.locked ? <Badge tone="amber"><Lock className="size-3" />Locked</Badge> : r.saved ? <Badge tone="sign">Saved</Badge> : <Badge tone="sign"><Unlock className="size-3" />Open</Badge>}</td>
+          {results.map((r) => <tr key={r.id} className="group cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-sunken/70" onClick={() => onOpen(r)} data-testid="result-row">
+            {onSelect && <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${r.name}`} disabled={r.locked} checked={selected?.has(r.id) || false} onChange={(e) => onSelect(r.id, e.target.checked)} className="accent-[var(--color-sign)]" /></td>}
+            <td className="px-3 py-2.5"><div className="flex items-center gap-3"><Monogram name={r.name} /><div className="min-w-0"><button className="max-w-[34ch] truncate text-left font-medium text-ink decoration-line-strong underline-offset-2 group-hover:underline" onClick={(e) => { e.stopPropagation(); onOpen(r); }}>{r.name}</button>
+              <div className="truncate text-xs text-muted">{r.categoryName || r.category}{r.city ? ` · ${r.city}, ${r.state}` : ` · ${r.state}`}</div></div></div></td>
+            <td className="px-3 py-2.5"><ScoreMeter score={r.score} confidence={r.confidence} /><div className="mt-1.5 flex max-w-72 flex-wrap gap-1">{r.opportunities.slice(0, 1).map((o: any) => <Badge key={o.code} tone="outline">{o.label}</Badge>)}{r.opportunities.length > 1 && <span className="text-[11.5px] text-faint">+{r.opportunities.length - 1}</span>}</div></td>
+            <td className="px-3 py-2.5"><WebsiteBadge status={r.websiteStatus} /></td>
+            <td className="px-3 py-2.5 text-muted"><ContactIcons has={r.has} />{!r.locked && r.phoneDisplay && <div className="mt-1 whitespace-nowrap font-mono text-[12px] text-ink">{r.phoneDisplay}</div>}</td>
+            <td className="px-3 py-2.5 text-right font-mono text-[12px] tabular-nums text-muted">{r.distanceMi != null ? `${r.distanceMi} mi` : '—'}</td>
+            <td className="px-3 py-2.5 text-xs text-faint">{relative(r.lastVerified)}</td>
+            <td className="px-3 py-2.5 text-right">{r.locked ? <Badge tone="amber"><Lock className="size-3" />Locked</Badge> : r.saved ? <Badge tone="sign">Saved</Badge> : <Badge tone="sign"><Unlock className="size-3" />Open</Badge>}</td>
           </tr>)}
         </tbody>
       </table>
     </div>
-    <ul className="flex flex-col gap-2 md:hidden" data-testid="results-cards">
-      {results.map((r) => <li key={r.id}><button className="flex w-full flex-col rounded-lg border border-line bg-surface p-4 text-left" onClick={() => onOpen(r)}>
-        <div className="flex w-full items-start justify-between gap-3"><div><div className="font-medium">{r.name}</div><div className="text-xs text-muted">{r.categoryName} · {r.city || r.state}{r.distanceMi != null && ` · ${r.distanceMi} mi`}</div></div>{r.locked ? <Badge tone="amber"><Lock className="size-3" />Locked</Badge> : <Badge tone="sign">Open</Badge>}</div>
-        <div className="mt-3 flex w-full items-center justify-between"><ScoreMeter score={r.score} /><WebsiteBadge status={r.websiteStatus} /></div>
-        <div className="mt-2 flex flex-wrap gap-1">{r.opportunities.slice(0, 3).map((o: any) => <Badge key={o.code} tone="outline">{o.label}</Badge>)}</div>
+    <ul className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card md:hidden" data-testid="results-cards">
+      {results.map((r) => <li key={r.id} className="border-b border-line last:border-0"><button className="flex w-full flex-col p-4 text-left transition-colors active:bg-sunken" onClick={() => onOpen(r)}>
+        <div className="flex w-full items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><Monogram name={r.name} /><div className="min-w-0"><div className="truncate text-[14px] font-medium">{r.name}</div><div className="truncate text-xs text-muted">{r.categoryName} · {r.city || r.state}{r.distanceMi != null && ` · ${r.distanceMi} mi`}</div></div></div>{r.locked ? <Badge tone="amber"><Lock className="size-3" />Locked</Badge> : <Badge tone="sign">Open</Badge>}</div>
+        <div className="mt-3 flex w-full items-center justify-between pl-11"><ScoreMeter score={r.score} /><WebsiteBadge status={r.websiteStatus} /></div>
+        <div className="mt-2 flex flex-wrap gap-1 pl-11">{r.opportunities.slice(0, 3).map((o: any) => <Badge key={o.code} tone="outline">{o.label}</Badge>)}</div>
       </button></li>)}
     </ul>
   </>;
 }
 
+const MONO_TONES = ['bg-[#E8EEFD] text-[#3451B2] dark:bg-[#1B2340] dark:text-[#9DB1F5]', 'bg-[#E7F4EE] text-[#0C7A55] dark:bg-[#10261D] dark:text-[#5FD3A4]', 'bg-[#FBEFE3] text-[#A4501A] dark:bg-[#2E1D10] dark:text-[#F2A66B]', 'bg-[#F1EAFB] text-[#6B3FB0] dark:bg-[#241A35] dark:text-[#C3A4F2]', 'bg-[#E6F3F6] text-[#18707F] dark:bg-[#102629] dark:text-[#6CCAD8]', 'bg-[#FBE9EE] text-[#A6334F] dark:bg-[#2E141B] dark:text-[#F08CA5]'];
+export function Monogram({ name, size }: { name: string; size?: 'lg' }) {
+  const clean = name.replace(/[^A-Za-z0-9 ]/g, '').trim();
+  const letters = (clean.split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('') || '?').toUpperCase();
+  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return <span aria-hidden className={cn('flex shrink-0 items-center justify-center rounded-md font-semibold tracking-tight', size === 'lg' ? 'size-10 text-[13px]' : 'size-8 text-[11px]', MONO_TONES[h % MONO_TONES.length])}>{letters}</span>;
+}
+
 function ContactIcons({ has }: { has: any }) {
   const items: [boolean, any, string][] = [[has.phone, Phone, 'Phone'], [has.email, Mail, 'Email'], [has.website, Globe, 'Website']];
-  return <span className="inline-flex gap-1.5" aria-label={`Available: ${items.filter((i) => i[0]).map((i) => i[2]).join(', ') || 'none listed'}`}>{items.map(([v, I, l]) => <I key={l} className={cn('size-3.5', v ? 'text-ink' : 'text-line')} aria-hidden />)}</span>;
+  return <span className="inline-flex gap-1.5" aria-label={`Available: ${items.filter((i) => i[0]).map((i) => i[2]).join(', ') || 'none listed'}`}>{items.map(([v, I, l]) => <I key={l} className={cn('size-3.5', v ? 'text-ink/80' : 'text-line-strong')} aria-hidden />)}</span>;
 }
 
 export function useLead(id: number | null) {
@@ -91,14 +99,14 @@ export function LeadDetail({ id, onChanged }: { id: number; onChanged?: () => vo
   return <div className="space-y-6" data-testid="lead-detail">
     <div>
       <div className="flex flex-wrap items-center gap-2"><WebsiteBadge status={b.websiteStatus} />{b.possiblyOutdated && <Badge tone="amber"><AlertTriangle className="size-3" />May be outdated</Badge>}{b.conflictFlags?.length > 0 && <Badge tone="neutral">Conflicting {b.conflictFlags.join(', ')}</Badge>}</div>
-      <h2 className="mt-2 text-xl font-semibold">{b.name}</h2>
-      <p className="text-sm text-muted">{b.categoryName}{b.city ? ` · ${b.city}, ${b.state}` : ` · ${b.state}`}{b.distanceMi != null ? ` · ${b.distanceMi} mi` : ''}</p>
+      <div className="mt-3 flex items-center gap-3"><Monogram name={b.name} size="lg" /><div className="min-w-0"><h2 className="text-[19px] font-semibold leading-tight tracking-[-0.02em]">{b.name}</h2>
+      <p className="mt-0.5 text-[13px] text-muted">{b.categoryName}{b.city ? ` · ${b.city}, ${b.state}` : ` · ${b.state}`}{b.distanceMi != null ? ` · ${b.distanceMi} mi` : ''}</p></div></div>
     </div>
 
-    <section aria-label="Opportunity" className="rounded-lg border border-line p-4">
-      <div className="flex items-center justify-between"><h3 className="text-sm font-medium">Opportunity score</h3><ScoreMeter score={b.score} confidence={`${b.confidence} confidence`} /></div>
+    <section aria-label="Opportunity" className="rounded-xl border border-line bg-sunken/40 p-4">
+      <div className="flex items-center justify-between"><h3 className="text-[13px] font-semibold">Opportunity score</h3><ScoreMeter score={b.score} confidence={`${b.confidence} confidence`} /></div>
       <p className="mt-1 text-xs text-muted">How strong the public evidence is for a sellable gap. Not a prediction that they'll buy.</p>
-      <ul className="mt-3 space-y-2 text-sm">
+      <ul className="mt-3 space-y-2 text-[13px]">
         {(b.opportunityDetails || b.opportunities).map((o: any) => <li key={o.code} className="flex gap-2"><span className={cn('mt-1.5 size-1.5 shrink-0 rounded-full', o.kind === 'support' ? 'bg-muted' : 'bg-sign')} aria-hidden /><span><span className="font-medium">{o.label}</span>{o.detail && <span className="text-muted"> · {o.detail}</span>}</span></li>)}
         {!(b.opportunityDetails || b.opportunities).length && <li className="text-muted">No specific gaps detected in the available data.</li>}
       </ul>
@@ -107,15 +115,15 @@ export function LeadDetail({ id, onChanged }: { id: number; onChanged?: () => vo
     </section>
 
     {b.locked ? <section aria-label="Locked lead" className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{['Phone', 'Email', 'Website', 'Address'].map((k) => <div key={k} className="rounded-md border border-dashed border-line p-3"><div className="text-xs text-muted">{k}</div><div className="mt-1 flex items-center gap-1 text-muted"><Lock className="size-3" />{k === 'Address' ? 'Locked' : b.has[k.toLowerCase()] ? 'Available' : 'Not listed'}</div></div>)}</div>
+      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{['Phone', 'Email', 'Website', 'Address'].map((k) => <div key={k} className="rounded-lg border border-line bg-sunken/40 p-3"><div className="text-[11.5px] text-faint">{k}</div><div className="mt-1 flex items-center gap-1 text-[13px] text-muted"><Lock className="size-3" />{k === 'Address' ? 'Locked' : b.has[k.toLowerCase()] ? 'Available' : 'Not listed'}</div></div>)}</div>
       {exhausted ? <LimitReached ent={exhausted} /> : <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => unlock.mutate()} loading={unlock.isPending} data-testid="unlock-button"><Unlock className="size-4" />{ent.isPro ? 'Open lead' : `Unlock lead · uses 1 of ${ent.remainingToday} free today`}</Button>
         {!ent.isPro && <UpgradeLink source="lead_panel" variant="secondary">Unlimited with Pro</UpgradeLink>}
       </div>}
       {!ent.isPro && <p className="text-xs text-muted">A lead counts once when you unlock it. Re-opening a lead you've already unlocked is always free.</p>}
     </section> : <>
-      <section aria-label="Contact details" className="grid gap-3 text-sm sm:grid-cols-2">
-        <Detail label="Phone" icon={Phone}>{b.phone ? <div className="flex flex-wrap items-center gap-2"><a href={`tel:${b.phone}`} className="font-medium text-sign hover:underline">{b.phoneDisplay}</a><Button size="sm" variant="ghost" onClick={() => copy(b.phoneDisplay, 'Phone number')} aria-label="Copy phone number"><Copy className="size-3.5" /></Button></div> : <Unavailable />}</Detail>
+      <section aria-label="Contact details" className="grid gap-2.5 text-[13px] sm:grid-cols-2">
+        <Detail label="Phone" icon={Phone}>{b.phone ? <div className="flex flex-wrap items-center gap-2"><a href={`tel:${b.phone}`} className="font-mono text-[14px] font-medium text-ink hover:underline">{b.phoneDisplay}</a><Button size="sm" variant="ghost" onClick={() => copy(b.phoneDisplay, 'Phone number')} aria-label="Copy phone number"><Copy className="size-3.5" /></Button></div> : <Unavailable />}</Detail>
         <Detail label="Email" icon={Mail}>{b.email ? <div className="flex flex-wrap items-center gap-2"><a href={`mailto:${b.email}`} className="break-all font-medium text-sign hover:underline">{b.email}</a><Button size="sm" variant="ghost" onClick={() => copy(b.email, 'Email')} aria-label="Copy email"><Copy className="size-3.5" /></Button></div> : <Unavailable />}</Detail>
         <Detail label="Website" icon={Globe}>{b.website ? <a href={b.website} target="_blank" rel="noopener noreferrer nofollow" className="break-all font-medium text-sign hover:underline">{b.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a> : <Unavailable>None listed (unverified)</Unavailable>}</Detail>
         <Detail label="Address" icon={MapPin}>{b.address?.line ? <span>{b.address.line}, {b.address.city || ''} {b.address.state} {b.address.postcode || ''}</span> : <Unavailable>{`Street address unavailable${b.address?.city ? ` · ${b.address.city}` : ''}`}</Unavailable>}</Detail>
@@ -145,13 +153,13 @@ export function LeadDetail({ id, onChanged }: { id: number; onChanged?: () => vo
 }
 
 function Detail({ label, icon: I, children }: { label: string; icon: any; children: React.ReactNode }) {
-  return <div className="rounded-md border border-line p-3"><div className="flex items-center gap-1.5 text-xs text-muted"><I className="size-3.5" />{label}</div><div className="mt-1">{children}</div></div>;
+  return <div className="rounded-lg border border-line bg-surface p-3 shadow-xs"><div className="flex items-center gap-1.5 text-[11.5px] text-faint"><I className="size-3.5" />{label}</div><div className="mt-1">{children}</div></div>;
 }
 
 function WebsiteAnalysis({ b, onCheck, checking }: { b: any; onCheck: () => void; checking: boolean }) {
   const w = b.websiteCheck;
   const yes = (v: boolean | null | undefined, good = true) => v == null ? <span className="text-muted">Not checked</span> : (v === good ? <span className="text-sign">Yes</span> : <span className="text-amber">No</span>);
-  return <section aria-label="Website analysis" className="rounded-lg border border-line p-4">
+  return <section aria-label="Website analysis" className="rounded-xl border border-line p-4">
     <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-medium">Website analysis</h3><Button size="sm" variant="secondary" onClick={onCheck} loading={checking}><RefreshCw className="size-3.5" />{w ? 'Re-check' : 'Run check'}</Button></div>
     {!w ? <p className="mt-2 text-sm text-muted">Not checked yet. Checks are lightweight and only read public pages.</p> : <>
       <p className="mt-1 text-xs text-muted">Checked {date(w.checkedAt)}{w.httpStatus ? ` · HTTP ${w.httpStatus}` : ''}{w.loadMs ? ` · ${(w.loadMs / 1000).toFixed(1)}s` : ''}</p>

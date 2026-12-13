@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -32,38 +33,32 @@ export default function SearchPage() {
   const d = search.data;
   const useMyLocation = () => navigator.geolocation?.getCurrentPosition((p) => apply({ ...draft, location: '', lat: p.coords.latitude.toFixed(4), lon: p.coords.longitude.toFixed(4) }), () => toast.error('Location permission was denied.'));
   const list = (k: string) => (draft[k] || '').split(',').filter(Boolean);
+  const activeFilters = ['service', 'websiteStatus', 'contact', 'minScore', 'freshnessDays'].filter((k) => params[k]).length;
   const toggle = (k: string, v: string, on: boolean) => setDraft({ ...draft, [k]: (on ? [...new Set([...list(k), v])] : list(k).filter((x) => x !== v)).join(',') });
 
   return <div>
     <PageHeader title="Find prospects" description="Search real businesses from OpenStreetMap. Results are free to browse; contact details unlock per lead." />
-    <form className="rounded-lg border border-line bg-surface p-5" onSubmit={(e) => { e.preventDefault(); apply(draft); }} role="search" aria-label="Prospect search">
-      <p className="text-lg leading-[2.4] sm:text-xl break-words">
-        Find{' '}
-        <label className="sr-only" htmlFor="s-cat">Industry</label>
-        <select id="s-cat" className="sentence-select" value={draft.category || ''} onChange={(e) => setDraft({ ...draft, category: e.target.value })}>
-          <option value="">any business</option>
-          {meta.data?.categories.map((c) => <option key={c.slug} value={c.slug}>{c.name.toLowerCase()}</option>)}
-        </select>{' '}
-        <label className="sr-only" htmlFor="s-kw">Custom keyword</label>
-        <input id="s-kw" className="sentence-input w-40" placeholder="or a keyword" value={draft.keyword || ''} onChange={(e) => setDraft({ ...draft, keyword: e.target.value })} maxLength={80} />{' '}
-        within{' '}
-        <label className="sr-only" htmlFor="s-rad">Radius in miles</label>
-        <select id="s-rad" className="sentence-select" value={draft.radius || '25'} onChange={(e) => setDraft({ ...draft, radius: e.target.value })}>{[5, 10, 25, 50, 100, 200].map((r) => <option key={r} value={r}>{r} miles</option>)}</select>{' '}
-        of{' '}
-        <label className="sr-only" htmlFor="s-loc">City, state or ZIP</label>
-        <input id="s-loc" className="sentence-input w-48" placeholder="Austin, TX or 48201" value={draft.lat ? 'my location' : draft.location || ''} onChange={(e) => setDraft({ ...draft, location: e.target.value, lat: '', lon: '' })} maxLength={120} />{' '}
-        that{' '}
-        <label className="sr-only" htmlFor="s-opp">Opportunity</label>
-        <select id="s-opp" className="sentence-select" value={draft.opportunity || ''} onChange={(e) => setDraft({ ...draft, opportunity: e.target.value })}>
-          <option value="">have any opportunity</option>
-          {meta.data?.opportunities.map((o) => <option key={o.code} value={o.code}>{o.label.charAt(0).toLowerCase() + o.label.slice(1)}</option>)}
-        </select>
-      </p>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button type="submit" loading={search.isFetching}><SearchIcon className="size-4" />Search</Button>
-        <Button type="button" variant="secondary" onClick={() => setFiltersOpen(true)}><SlidersHorizontal className="size-4" />More filters</Button>
-        <Button type="button" variant="ghost" onClick={useMyLocation}><LocateFixed className="size-4" />Use my location</Button>
-        <span className="w-full text-xs text-muted sm:ml-auto sm:w-auto" title={meta.data?.coverage.map((c) => `${c.state}: ${c.businesses.toLocaleString()}`).join(', ')}>Coverage: {coverageText(meta.data, true)} · {(meta.data?.coverage.reduce((a, c) => a + c.businesses, 0) || 0).toLocaleString()} businesses</span>
+    <form className="rounded-xl border border-line bg-surface shadow-card" onSubmit={(e) => { e.preventDefault(); apply(draft); }} role="search" aria-label="Prospect search">
+      <div className="grid grid-cols-2 lg:grid-cols-[1.25fr_1fr_.7fr_1.25fr_1.3fr]">
+        <Cell id="s-cat" label="Industry" className="col-span-2 lg:col-span-1">
+          <select id="s-cat" className={cellInput} value={draft.category || ''} onChange={(e) => setDraft({ ...draft, category: e.target.value })}>
+            <option value="">Any business</option>
+            {meta.data?.categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+          </select></Cell>
+        <Cell id="s-kw" label="Custom keyword" className="col-span-2 lg:col-span-1"><input id="s-kw" className={cellInput} placeholder="e.g. towing, salon" value={draft.keyword || ''} onChange={(e) => setDraft({ ...draft, keyword: e.target.value })} maxLength={80} /></Cell>
+        <Cell id="s-rad" label="Radius in miles" className="border-r"><select id="s-rad" className={cellInput} value={draft.radius || '25'} onChange={(e) => setDraft({ ...draft, radius: e.target.value })}>{[5, 10, 25, 50, 100, 200].map((r) => <option key={r} value={r}>{r} miles</option>)}</select></Cell>
+        <Cell id="s-loc" label="City, state or ZIP"><input id="s-loc" className={cellInput} placeholder="Austin, TX or 48201" value={draft.lat ? 'my location' : draft.location || ''} onChange={(e) => setDraft({ ...draft, location: e.target.value, lat: '', lon: '' })} maxLength={120} /></Cell>
+        <Cell id="s-opp" label="Opportunity" className="col-span-2 lg:col-span-1 lg:border-r-0">
+          <select id="s-opp" className={cellInput} value={draft.opportunity || ''} onChange={(e) => setDraft({ ...draft, opportunity: e.target.value })}>
+            <option value="">Any opportunity</option>
+            {meta.data?.opportunities.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
+          </select></Cell>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 rounded-b-xl bg-sunken/50 px-3 py-2.5 lg:border-t lg:border-line">
+        <Button type="button" variant="secondary" size="sm" onClick={() => setFiltersOpen(true)}><SlidersHorizontal />More filters{activeFilters > 0 && <span className="ml-0.5 rounded bg-ink/[.07] px-1 font-mono text-[11px]">{activeFilters}</span>}</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={useMyLocation}><LocateFixed />Use my location</Button>
+        <span className="hidden text-xs text-faint md:inline" title={meta.data?.coverage.map((c) => `${c.state}: ${c.businesses.toLocaleString()}`).join(', ')}>Coverage: {coverageText(meta.data, true)} · <span className="tnum text-muted">{(meta.data?.coverage.reduce((a, c) => a + c.businesses, 0) || 0).toLocaleString()}</span> businesses</span>
+        <Button type="submit" loading={search.isFetching} className="w-full sm:ml-auto sm:w-auto"><SearchIcon />Search</Button>
       </div>
     </form>
 
@@ -90,7 +85,7 @@ export default function SearchPage() {
         : search.error ? <ErrorNote error={search.error} onRetry={() => search.refetch()} />
         : d && <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <p aria-live="polite"><span className="font-semibold">{d.total.toLocaleString()}</span> {d.total === 1 ? 'business' : 'businesses'}{d.center && <> within {d.radiusMiles} mi of {d.center.label}</>} <span className="text-muted">· {d.durationMs} ms</span></p>
+            <p aria-live="polite" className="text-[13px] text-muted"><span className="font-mono font-medium tabular-nums text-ink">{d.total.toLocaleString()}</span> {d.total === 1 ? 'business' : 'businesses'}{d.center && <> within {d.radiusMiles} mi of <span className="text-ink">{d.center.label}</span></>} <span className="text-faint">· {d.durationMs} ms</span></p>
             {ent?.isPro ? <Button size="sm" variant="secondary" disabled={!selected.size} onClick={() => download('/exports', { scope: 'selection', businessIds: [...selected] }).catch((e) => toast.error(e.message))}><Download className="size-4" />Export {selected.size || ''} selected</Button>
               : <UpgradeLink source="search_export" size="sm" variant="secondary">Export CSV with Pro</UpgradeLink>}
           </div>
@@ -101,9 +96,9 @@ export default function SearchPage() {
               : <Button key={s} variant="secondary" onClick={() => apply({ location: params.location || '', lat: params.lat || '', lon: params.lon || '', radius: params.radius || '', category: params.category || '', keyword: params.keyword || '' })}>Remove other filters</Button>)}</div>}>
             We only show real businesses from our data sources, so we won't pad these results. Try a wider area or fewer filters.</Empty>
             : <ResultsTable results={d.results} onOpen={(l) => setLead(l.id)} selected={selected} onSelect={ent?.isPro ? (id, v) => { const n = new Set(selected); v ? n.add(id) : n.delete(id); setSelected(n); } : undefined} />}
-          {d.total > d.pageSize && <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Pagination">
+          {d.total > d.pageSize && <nav className="mt-4 flex items-center justify-between text-[13px]" aria-label="Pagination">
             <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setSp({ ...params, page: String(page - 1) })}>Previous</Button>
-            <span className="text-muted">Page {page} of {Math.ceil(d.total / d.pageSize)}</span>
+            <span className="font-mono text-xs tabular-nums text-muted">Page {page} of {Math.ceil(d.total / d.pageSize)}</span>
             <Button variant="secondary" size="sm" disabled={page * d.pageSize >= d.total} onClick={() => setSp({ ...params, page: String(page + 1) })}>Next</Button></nav>}
         </>}
     </div>
@@ -113,5 +108,13 @@ export default function SearchPage() {
         <LeadDetail id={open} />
       </DialogContent>}
     </Dialog>
+  </div>;
+}
+
+const cellInput = 'w-full truncate bg-transparent text-[14px] font-medium text-ink placeholder:font-normal placeholder:text-faint focus:outline-none appearance-none cursor-pointer [&:is(input)]:cursor-text';
+function Cell({ id, label, className, children }: { id: string; label: string; className?: string; children: React.ReactNode }) {
+  return <div className={`group relative border-b border-line px-4 pb-2.5 pt-2 transition-colors focus-within:bg-sunken/60 hover:bg-sunken/40 lg:border-b-0 lg:border-r ${className || ''}`}>
+    <label htmlFor={id} className="block text-[11px] font-medium text-faint">{label}</label>
+    {children}
   </div>;
 }

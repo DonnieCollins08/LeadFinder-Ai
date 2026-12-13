@@ -1,0 +1,22 @@
+# Self-hosted production on one small VPS (e.g. 4 GB RAM): app + Postgres with persistent storage.
+# 1) cp .env.example .env and fill it in   2) docker compose up -d
+# 3) docker compose exec app npx tsx scripts/migrate.ts   4) import data (see DEPLOYMENT.md)
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: leadfinder
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 10 }
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/leadfinder
+    ports: ["8787:8787"]
+    depends_on: { db: { condition: service_healthy } }
+volumes:
+  pgdata:

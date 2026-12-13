@@ -32,7 +32,7 @@ export function UpgradeLink({ source, children, className, variant = 'primary', 
 export function UsagePill({ ent }: { ent: Entitlement }) {
   if (ent.isPro) return <span className="rounded-full bg-sign-soft px-2.5 py-1 text-xs font-semibold text-sign">{ent.tier === 'business' ? 'Business' : 'Pro'} · unlimited</span>;
   const used = ent.usedToday, lim = ent.dailyLimit || 3;
-  return <Link to="/app/usage" className={cn('flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium', ent.remainingToday ? 'border-line' : 'border-amber/50 bg-amber-soft text-amber')} data-testid="usage-pill"
+  return <Link to="/app/usage" className={cn('flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium', ent.remainingToday ? 'border-line' : 'border-amber/50 bg-amber-soft text-amber')} data-testid="usage-pill"
     aria-label={`${ent.remainingToday} of ${lim} free leads left today`}>
     <span className="flex gap-0.5" aria-hidden>{Array.from({ length: lim }, (_, i) => <span key={i} className={cn('h-2.5 w-1.5 rounded-sm', i < used ? 'bg-amber' : 'bg-sign')} />)}</span>
     <span className="sm:hidden">{ent.remainingToday}/{lim} free left</span><span className="hidden sm:inline">{ent.remainingToday} of {lim} free leads left</span>

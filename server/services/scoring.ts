@@ -50,6 +50,10 @@ export const OPPORTUNITY_LABELS: Record<string, string> = {
   limited_digital_presence: 'Limited digital presence',
   no_social_found: 'No social profiles found',
   recently_opened: 'Recently opened',
+  phone_available: 'Phone number available',
+  email_available: 'Email available',
+  social_presence: 'Social media presence',
+  active_listing: 'Active listing',
 };
 
 function d(v: string | Date | null | undefined) { return v ? new Date(v) : null; }

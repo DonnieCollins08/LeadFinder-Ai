@@ -1,5 +1,6 @@
 // Import processed OpenStreetMap extracts (ndjson.gz from extract_osm_pois.py).
-// Usage: npx tsx ingest/import.ts data/processed/MI.ndjson.gz [data/processed/OH.ndjson.gz] [--rescore-all]
+// Usage: npx tsx ingest/import.ts data/processed/MI.ndjson.gz [data/processed/OH.ndjson.gz] [--cold-call] [--rescore-all]
+// --cold-call keeps only businesses that list a valid US phone number and NO website (the product's target list).
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import readline from 'node:readline';
@@ -11,6 +12,7 @@ import { rescoreBusinesses } from '../server/services/rescore';
 
 const url = process.env.DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:54329/leadfinder';
 const files = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const coldCall = process.argv.includes('--cold-call');
 const client = new pg.Client({ connectionString: url, ssl: /supabase|sslmode=require/.test(url) ? { rejectUnauthorized: false } : undefined });
 
 async function* readItems(file: string): AsyncGenerator<ImportItem> {
@@ -26,6 +28,8 @@ async function* readItems(file: string): AsyncGenerator<ImportItem> {
     }
     if (typeof rec.lat !== 'number' || typeof rec.lon !== 'number' || Math.abs(rec.lat) > 90 || Math.abs(rec.lon) > 180) { yield { type: 'skip' }; continue; }
     const n = normalizeOsm(rec);
+    // Cold-call mode: keep only businesses with a callable phone number and no website listed.
+    if (n && coldCall && (!n.phone || n.website)) { yield { type: 'skip' }; continue; }
     yield n ? { type: 'business', row: n } : { type: 'skip' };
   }
 }

@@ -139,7 +139,7 @@ export function LeadDetail({ id, onChanged }: { id: number; onChanged?: () => vo
 
     <footer className="border-t border-line pt-4 text-xs text-muted">
       Source: {b.source?.name} ({b.source?.license}). Last verified {b.lastVerified ? date(b.lastVerified) : 'never'}.{' '}
-      {b.sourceUrl && <a href={b.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">View original record</a>}. Something wrong? <Link to={`/contact?business=${b.id}`} className="underline">Request a correction</Link>.
+      {b.sourceUrl && <><a href={b.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">View original record</a>.{' '}</>}Something wrong? <Link to={`/contact?business=${b.id}`} className="underline">Request a correction</Link>.
     </footer>
   </div>;
 }

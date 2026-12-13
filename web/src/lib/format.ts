@@ -21,7 +21,8 @@ export function untilText(iso: string | null) {
   const h = Math.floor(ms / 3.6e6), m = Math.floor((ms % 3.6e6) / 6e4);
   return h ? `${h}h ${m}m` : `${m}m`;
 }
-export const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+import { twMerge } from 'tailwind-merge';
+export const cn = (...c: (string | false | null | undefined)[]) => twMerge(c.filter(Boolean).join(' '));
 export function mapsUrl(b: { lat?: number; lon?: number; name: string; address?: any }) {
   const q = b.lat != null ? `${b.lat},${b.lon}` : encodeURIComponent(b.name);
   return `https://www.openstreetmap.org/?mlat=${b.lat}&mlon=${b.lon}#map=18/${b.lat}/${b.lon}`.replace(/mlat=undefined.*/, `search?query=${q}`);

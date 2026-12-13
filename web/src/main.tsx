@@ -50,7 +50,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="admin" element={<AppLayout />}><Route index element={<AdminPage />} /></Route>
           </Routes>
         </Suspense>
-        <Toaster position="bottom-right" richColors closeButton />
+        <Toaster position="bottom-right" richColors closeButton visibleToasts={2} duration={3000} />
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

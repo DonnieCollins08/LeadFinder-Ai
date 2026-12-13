@@ -80,7 +80,7 @@ export default function SearchPage() {
 
     <div className="mt-6">
       {ent && !ent.isPro && ent.remainingToday === 0 && <div className="mb-4"><LimitReached ent={ent} compact /></div>}
-      {!hasQuery ? <Empty icon={<SearchIcon className="size-6" />} title="Start with a place">Pick an industry and enter a city or ZIP anywhere we cover. Try "towing companies within 50 miles of Toledo, OH that have no website listed", or "roofers near Austin, TX".</Empty>
+      {!hasQuery ? <Empty icon={<SearchIcon className="size-6" />} title="Start with a place">Pick an industry and enter a city or ZIP anywhere we cover. Try "towing companies within 50 miles of Toledo, OH that have no website listed", "roofers near Austin, TX", or "plumbers near Phoenix, AZ".</Empty>
         : search.isLoading ? <div className="space-y-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-14" />)}</div>
         : search.error ? <ErrorNote error={search.error} onRetry={() => search.refetch()} />
         : d && <>

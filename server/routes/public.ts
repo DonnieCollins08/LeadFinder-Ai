@@ -27,8 +27,9 @@ publicRoutes.get('/meta', async (c) => {
 
 /** Fictional demo data, clearly labelled. Never mixed with the real business database. */
 publicRoutes.get('/demo/search', limit('public'), (c) => {
-  const cat = c.req.query('category'); const op = c.req.query('opportunity');
+  const cat = c.req.query('category'); const op = c.req.query('opportunity'); const st = c.req.query('state');
   let rows = DEMO_BUSINESSES;
+  if (st) rows = rows.filter((r) => r.state === st);
   if (cat) rows = rows.filter((r) => r.category === cat);
   if (op) rows = rows.filter((r) => r.opportunities.some((o) => o.code === op));
   return c.json({ fictional: true, notice: 'Demo data: every business below is fictional and exists only to show how LeadFinder works.', results: rows });

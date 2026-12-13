@@ -9,11 +9,12 @@ import { Badge, Button, ScoreMeter } from '@/components/ui';
 import { Monogram, WebsiteBadge } from '@/components/leads';
 
 const DEMO_CATS = [['', 'any business'], ['towing', 'towing companies'], ['restaurant', 'restaurants'], ['barbershop', 'barbershops'], ['plumber', 'plumbers'], ['dentist', 'dentists'], ['roofer', 'roofers']];
+const DEMO_PLACES = [['', 'anywhere in the US'], ['OH', 'Sampleton, OH'], ['TX', 'Mocktown, TX'], ['CA', 'Exampleville, CA'], ['FL', 'Testburg, FL'], ['AZ', 'Demo Springs, AZ'], ['NY', 'Placeholder Falls, NY']];
 const DEMO_OPS = [['', 'have any opportunity'], ['no_website_found', 'have no website'], ['social_only', 'only use social media'], ['no_online_booking', 'have no online booking'], ['no_https', 'have no HTTPS'], ['website_unavailable', 'have a broken website']];
 
 export function DemoSearch({ compact }: { compact?: boolean }) {
-  const [cat, setCat] = useState('towing'); const [op, setOp] = useState('');
-  const q = useQuery({ queryKey: ['demo', cat, op], queryFn: () => api(`/demo/search?category=${cat}&opportunity=${op}`) });
+  const [cat, setCat] = useState('towing'); const [op, setOp] = useState(''); const [st, setSt] = useState('');
+  const q = useQuery({ queryKey: ['demo', cat, op, st], queryFn: () => api(`/demo/search?category=${cat}&opportunity=${op}&state=${st}`) });
   const [open, setOpen] = useState<string | null>(null);
   return <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-pop" data-testid="demo">
     <div className="flex items-center gap-2 border-b border-line bg-sunken/60 px-4 py-2.5" aria-hidden>
@@ -24,9 +25,11 @@ export function DemoSearch({ compact }: { compact?: boolean }) {
     <div className="border-b border-line p-4 sm:p-5">
       <p className="text-[17px] leading-[2.3] sm:text-lg">Find{' '}
         <label className="sr-only" htmlFor="d-cat">Industry</label><select id="d-cat" className="sentence-select" value={cat} onChange={(e) => setCat(e.target.value)}>{DEMO_CATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>{' '}
-        near Sampleton, OH that{' '}
+        in{' '}
+        <label className="sr-only" htmlFor="d-loc">Location</label><select id="d-loc" className="sentence-select" value={st} onChange={(e) => setSt(e.target.value)}>{DEMO_PLACES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>{' '}
+        that{' '}
         <label className="sr-only" htmlFor="d-op">Opportunity</label><select id="d-op" className="sentence-select" value={op} onChange={(e) => setOp(e.target.value)}>{DEMO_OPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></p>
-      <p className="mt-1 text-xs text-faint">Demo with fictional businesses. Sign up free to search real businesses across the US.</p>
+      <p className="mt-1 text-xs text-faint">Demo with fictional businesses. Sign up free to search real businesses in most of the US.</p>
     </div>
     <ul className="divide-y divide-line" aria-live="polite">
       {q.data?.results.length === 0 && <li className="p-5 text-[13px] text-muted">No demo businesses match. Real searches suggest how to widen the search, and never pad results with made-up businesses.</li>}

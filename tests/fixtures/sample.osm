@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC TEST FIXTURE. All businesses are fictional and never loaded into the production database. -->
+<osm version="0.6" generator="leadfinder-test">
+  <node id="1" lat="41.6528" lon="-83.5379" version="3" timestamp="2026-05-01T00:00:00Z"><tag k="place" v="city"/><tag k="name" v="Toledo"/><tag k="population" v="270871"/></node>
+  <node id="2" lat="42.3314" lon="-83.0458" version="3" timestamp="2026-05-01T00:00:00Z"><tag k="place" v="city"/><tag k="name" v="Detroit"/></node>
+  <node id="101" lat="41.6600" lon="-83.5500" version="2" timestamp="2026-03-01T00:00:00Z"><tag k="name" v="Fixture Towing Test Co"/><tag k="shop" v="car_repair"/><tag k="service" v="towing"/><tag k="phone" v="+1 419-555-0101"/><tag k="addr:housenumber" v="100"/><tag k="addr:street" v="Test St"/><tag k="addr:city" v="Toledo"/><tag k="addr:postcode" v="43604"/></node>
+  <node id="102" lat="41.7000" lon="-83.6000" version="1" timestamp="2025-11-01T00:00:00Z"><tag k="name" v="Fixture Diner Test"/><tag k="amenity" v="restaurant"/><tag k="website" v="https://fixture-diner.test"/><tag k="phone" v="419 555 0102"/><tag k="contact:facebook" v="fixturediner"/></node>
+  <node id="103" lat="41.6529" lon="-83.5380" version="1" timestamp="2015-01-01T00:00:00Z"><tag k="name" v="Fixture Old Salon"/><tag k="shop" v="hairdresser"/></node>
+  <node id="104" lat="42.3300" lon="-83.0400" version="1" timestamp="2026-01-01T00:00:00Z"><tag k="name" v="Fixture Plumbing Test"/><tag k="craft" v="plumber"/><tag k="phone" v="313-555-0104"/><tag k="contact:phone" v="313-555-0199"/><tag k="start_date" v="2026-06"/></node>
+  <node id="105" lat="42.3301" lon="-83.0401" version="1" timestamp="2026-01-01T00:00:00Z"><tag k="name" v="Fixture Plumbing Test"/><tag k="craft" v="plumber"/></node>
+  <node id="106" lat="41.6530" lon="-83.5381" version="1" timestamp="2026-01-01T00:00:00Z"><tag k="name" v="Fixture Closed Shop"/><tag k="disused:shop" v="yes"/><tag k="shop" v="clothes"/></node>
+  <node id="107" lat="41.6531" lon="-83.5382" version="1" timestamp="2026-01-01T00:00:00Z"><tag k="amenity" v="restaurant"/></node>
+  <node id="201" lat="41.651" lon="-83.531" version="1"/><node id="202" lat="41.652" lon="-83.531" version="1"/><node id="203" lat="41.652" lon="-83.532" version="1"/>
+  <way id="301" version="1" timestamp="2026-02-01T00:00:00Z"><nd ref="201"/><nd ref="202"/><nd ref="203"/><nd ref="201"/><tag k="building" v="yes"/><tag k="name" v="Fixture Gym Test"/><tag k="leisure" v="fitness_centre"/><tag k="email" v="hello@fixture-gym.test"/></way>
+</osm>

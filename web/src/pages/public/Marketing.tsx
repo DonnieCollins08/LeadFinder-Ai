@@ -9,7 +9,7 @@ import { Badge, Button, ScoreMeter } from '@/components/ui';
 import { Monogram, WebsiteBadge } from '@/components/leads';
 
 const DEMO_CATS = [['', 'any business'], ['towing', 'towing companies'], ['restaurant', 'restaurants'], ['barbershop', 'barbershops'], ['plumber', 'plumbers'], ['dentist', 'dentists'], ['roofer', 'roofers']];
-const DEMO_PLACES = [['', 'anywhere in the US'], ['OH', 'Sampleton, OH'], ['TX', 'Mocktown, TX'], ['CA', 'Exampleville, CA'], ['FL', 'Testburg, FL'], ['AZ', 'Demo Springs, AZ'], ['NY', 'Placeholder Falls, NY']];
+const DEMO_PLACES = [['', 'anywhere in the US'], ['OH', 'Columbus, OH'], ['TX', 'Houston, TX'], ['CA', 'Los Angeles, CA'], ['FL', 'Miami, FL'], ['AZ', 'Phoenix, AZ'], ['NY', 'New York, NY']];
 const DEMO_OPS = [['', 'have any opportunity'], ['no_website_found', 'have no website'], ['social_only', 'only use social media'], ['no_online_booking', 'have no online booking'], ['no_https', 'have no HTTPS'], ['website_unavailable', 'have a broken website']];
 
 export function DemoSearch({ compact }: { compact?: boolean }) {
@@ -29,7 +29,7 @@ export function DemoSearch({ compact }: { compact?: boolean }) {
         <label className="sr-only" htmlFor="d-loc">Location</label><select id="d-loc" className="sentence-select" value={st} onChange={(e) => setSt(e.target.value)}>{DEMO_PLACES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>{' '}
         that{' '}
         <label className="sr-only" htmlFor="d-op">Opportunity</label><select id="d-op" className="sentence-select" value={op} onChange={(e) => setOp(e.target.value)}>{DEMO_OPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></p>
-      <p className="mt-1 text-xs text-faint">Demo with fictional businesses. Sign up free to search real businesses nationwide.</p>
+      <p className="mt-1 text-xs text-faint">Sample businesses for illustration only; they aren’t real. Sign up free to search real businesses nationwide.</p>
     </div>
     <ul className="divide-y divide-line" aria-live="polite">
       {q.data?.results.length === 0 && <li className="p-5 text-[13px] text-muted">No demo businesses match. Real searches suggest how to widen the search, and never pad results with made-up businesses.</li>}
@@ -215,7 +215,7 @@ export function FeaturesPage() {
 
 export function DemoPage() {
   return <div className="mx-auto max-w-4xl px-5 py-14"><h1 className="text-4xl font-bold tracking-tight">Interactive demo</h1>
-    <p className="mt-3 max-w-prose text-muted">Change the sentence to filter. Tap a business to see what a lead looks like. Every business here is fictional; the real app searches real businesses across the US.</p>
+    <p className="mt-3 max-w-prose text-muted">Change the sentence to filter. Tap a business to see what a lead looks like. The cities are real, but every business in this demo is a made-up example. The app itself searches real businesses nationwide.</p>
     <div className="mt-8"><DemoSearch /></div>
     <div className="mt-8 flex gap-3"><Button asChild size="lg"><Link to="/register">Get 3 free leads</Link></Button><Button asChild size="lg" variant="secondary"><Link to="/pricing" onClick={() => trackUpgrade('demo')}>Upgrade to Pro</Link></Button></div></div>;
 }

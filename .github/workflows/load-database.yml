@@ -60,4 +60,4 @@ jobs:
         run: npx tsx ingest/import.ts --cold-call data/processed/MI.ndjson.gz data/processed/OH.ndjson.gz
       - name: Import all states
         if: inputs.source == 'nationwide'
-        run: npx tsx ingest/import.ts --cold-call /tmp/lfdata/processed/*.ndjson.gz
+        run: npx tsx scripts/import-budget.ts --budget-mb=420 /tmp/lfdata/processed/*.ndjson.gz

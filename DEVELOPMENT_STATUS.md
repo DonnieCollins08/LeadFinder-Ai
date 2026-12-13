@@ -52,3 +52,4 @@ _Last updated: 2026-12-13 13:10 ET — redesign shipped, code pushed to GitHub._
 - Owner approved a free Render test deploy. `render.yaml` now uses `plan: free` and simulated checkout only, with no Stripe keys.
 - The DB link is built from `DBPASSWORD` + `DB_USER` + `DB_HOST` (`server/db-url.ts`) when `DATABASE_URL` isn't set.
 - Free plan sleeps after 15 min idle. Emails are logged to the DB, not sent, so password reset emails won't arrive yet.
+- Nationwide load (`load-database.yml` → nationwide) uses `scripts/import-budget.ts`. It imports states largest-population first and skips any state that would push the DB past 420 MB (Supabase free = 500 MB). The run summary lists the loaded and skipped states.

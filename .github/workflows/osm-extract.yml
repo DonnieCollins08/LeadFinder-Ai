@@ -1,0 +1,48 @@
+name: OSM business extract (Michigan + Ohio)
+
+# Downloads Geofabrik regional extracts, keeps only named business features,
+# and commits the compact result to data/processed/. Runs on demand and monthly.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 3 * *"
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install osmium==4.*
+      - name: Download Geofabrik extracts
+        run: |
+          mkdir -p raw data/processed
+          for s in michigan ohio; do
+            curl -fsSL -o raw/$s.osm.pbf https://download.geofabrik.de/north-america/us/$s-latest.osm.pbf
+            curl -fsSL -o raw/$s.state.txt https://download.geofabrik.de/north-america/us/$s-updates/state.txt || true
+          done
+          ls -la raw
+      - name: Extract businesses
+        run: |
+          python ingest/extract_osm_pois.py raw/michigan.osm.pbf data/processed/MI.ndjson.gz MI
+          python ingest/extract_osm_pois.py raw/ohio.osm.pbf data/processed/OH.ndjson.gz OH
+          {
+            echo "source=Geofabrik OpenStreetMap extracts (michigan-latest, ohio-latest)"
+            echo "license=ODbL-1.0 (c) OpenStreetMap contributors"
+            echo "extracted_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            for s in michigan ohio; do echo "$s.state: $(grep -h timestamp raw/$s.state.txt 2>/dev/null)"; done
+          } > data/processed/MANIFEST.txt
+          ls -la data/processed
+      - name: Commit result
+        run: |
+          git config user.name "leadfinder-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/processed
+          git commit -m "data: refresh MI/OH OSM business extract" || echo "no changes"
+          git push

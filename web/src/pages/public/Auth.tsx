@@ -104,11 +104,11 @@ export function TestCheckoutPage() {
   };
   return <div className="mx-auto max-w-md px-5 py-14">
     <p className="rounded-md border-2 border-dashed border-amber bg-amber-soft px-4 py-2 text-sm font-medium">Test checkout: no real payment is taken</p>
-    <h1 className="mt-6 text-2xl font-bold">Subscribe to LeadFinder Pro</h1>
-    <p className="mt-1 text-muted">$19.99 per month · cancel anytime</p>
+    <h1 className="mt-6 text-2xl font-bold">Subscribe to LeadFinder {s.data?.planName || ''}</h1>
+    <p className="mt-1 text-muted">{s.data?.price || ''} per month · cancel anytime</p>
     {s.error && <p className="mt-4 text-danger">{(s.error as any).message}</p>}
     <div className="mt-6 space-y-3 rounded-lg border border-line bg-surface p-5 text-sm">
-      <div className="flex justify-between"><span>LeadFinder Pro (monthly)</span><span>$19.99</span></div><div className="flex justify-between border-t border-line pt-3 font-semibold"><span>Due today</span><span>$19.99</span></div>
+      <div className="flex justify-between"><span>LeadFinder {s.data?.planName} (monthly)</span><span>{s.data?.price}</span></div><div className="flex justify-between border-t border-line pt-3 font-semibold"><span>Due today</span><span>{s.data?.price}</span></div>
       <p className="text-xs text-muted">This development checkout simulates Stripe. With Stripe keys configured, you'll see Stripe's secure checkout page instead.</p>
     </div>
     {err && <p className="mt-4 text-sm text-danger" role="alert">{err}</p>}
@@ -121,7 +121,7 @@ export function BillingSuccessPage() {
   const returnTo = safe(sp.get('returnTo'), '/app');
   useEffect(() => { const t = setInterval(() => refreshMe(), 2000); return () => clearInterval(t); }, []);
   const pro = me.data?.entitlement.isPro;
-  return <AuthCard title={pro ? "You're on Pro" : 'Finishing up…'}>
+  return <AuthCard title={pro ? `You're on ${me.data?.entitlement.tier === 'business' ? 'Business' : 'Pro'}` : 'Finishing up…'}>
     <p className="text-muted">{pro ? 'Unlimited prospect access is active. Your previous search is right where you left it.' : 'Waiting for the payment confirmation from our billing provider. This usually takes a few seconds.'}</p>
     <Button asChild className="mt-6" disabled={!pro}><Link to={returnTo} data-testid="return-to-search">Back to where you were</Link></Button>
   </AuthCard>;

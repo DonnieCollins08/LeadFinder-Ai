@@ -30,7 +30,7 @@ export function UpgradeLink({ source, children, className, variant = 'primary', 
 }
 
 export function UsagePill({ ent }: { ent: Entitlement }) {
-  if (ent.isPro) return <span className="rounded-full bg-sign-soft px-2.5 py-1 text-xs font-semibold text-sign">Pro · unlimited</span>;
+  if (ent.isPro) return <span className="rounded-full bg-sign-soft px-2.5 py-1 text-xs font-semibold text-sign">{ent.tier === 'business' ? 'Business' : 'Pro'} · unlimited</span>;
   const used = ent.usedToday, lim = ent.dailyLimit || 3;
   return <Link to="/app/usage" className={cn('flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium', ent.remainingToday ? 'border-line' : 'border-amber/50 bg-amber-soft text-amber')} data-testid="usage-pill"
     aria-label={`${ent.remainingToday} of ${lim} free leads left today`}>
@@ -54,7 +54,7 @@ export function LimitReached({ ent, compact }: { ent: Entitlement; compact?: boo
 export function ProGate({ feature, children }: { feature: string; children?: React.ReactNode }) {
   return <div className="rounded-lg border border-line bg-surface p-6" data-testid="pro-gate">
     <p className="font-semibold">{feature} is part of LeadFinder Pro</p>
-    <p className="mt-1 max-w-prose text-sm text-muted">{children || 'Pro is $19.99/month for unlimited leads, contact details, CSV exports, pitches, search history and website analysis.'}</p>
+    <p className="mt-1 max-w-prose text-sm text-muted">{children || 'Pro is $19.99/month for unlimited leads, contact details, CSV exports, pitches, search history and website analysis. No credits.'}</p>
     <UpgradeLink source={`gate_${feature.toLowerCase().replace(/\W+/g, '_')}`} className="mt-4">Upgrade to Pro</UpgradeLink>
   </div>;
 }
@@ -91,7 +91,7 @@ export function PublicLayout() {
     <main id="main" className="flex-1"><Outlet /></main>
     <footer className="border-t border-line">
       <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 text-sm sm:grid-cols-4">
-        <div className="sm:col-span-2"><Logo /><p className="mt-3 max-w-sm text-muted">Find local businesses with real, checkable gaps in what you sell. Currently covering Michigan and Ohio.</p>
+        <div className="sm:col-span-2"><Logo /><p className="mt-3 max-w-sm text-muted">Find businesses across the US with real, checkable gaps in what you sell.</p>
           <p className="mt-3 text-xs text-muted">Business data © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, ODbL.</p></div>
         <div className="flex flex-col gap-2"><Link to="/features" className="text-muted hover:text-ink">Features</Link><Link to="/pricing" className="text-muted hover:text-ink">Pricing</Link><Link to="/demo" className="text-muted hover:text-ink">Interactive demo</Link><Link to="/contact" className="text-muted hover:text-ink">Contact & support</Link></div>
         <div className="flex flex-col gap-2"><Link to="/privacy" className="text-muted hover:text-ink">Privacy policy</Link><Link to="/terms" className="text-muted hover:text-ink">Terms of service</Link><Link to="/acceptable-use" className="text-muted hover:text-ink">Acceptable use</Link><Link to="/data-sources" className="text-muted hover:text-ink">Data sources & attribution</Link></div>

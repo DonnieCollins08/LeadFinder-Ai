@@ -186,3 +186,38 @@ describe('CRM', () => {
     expect(r.text).toContain('OpenStreetMap contributors');
   });
 });
+
+describe('nationwide location parsing', () => {
+  it('accepts full state names, abbreviations and no-comma input', async () => {
+    const c = await newUser();
+    for (const loc of ['Detroit, Michigan', 'Detroit MI', 'detroit, mi', 'Detroit, MI 48201']) {
+      const r = await c.get(`/api/search?location=${encodeURIComponent(loc)}&radius=5`);
+      expect(r.json.center?.label, loc).toBe('Detroit, MI');
+    }
+  });
+  it('explains when a state has not been imported yet', async () => {
+    const c = await newUser();
+    const r = await c.get('/api/search?location=Austin,%20TX');
+    expect(r.json.notice).toMatch(/TX hasn't been imported yet/);
+  });
+});
+
+describe('three plans', () => {
+  it('Business checkout charges $29.99, grants unlimited access, and plans can switch', async () => {
+    const c = await newUser();
+    const co = await c.post('/api/billing/checkout', { plan: 'business' });
+    const sid = co.json.url.split('/').pop();
+    expect((await c.get(`/api/billing/checkout/${sid}`)).json).toMatchObject({ price: '$29.99', planName: 'Business' });
+    const done = await c.post(`/api/billing/simulated/${sid}/complete`, { outcome: 'success' });
+    expect(done.json.entitlement).toMatchObject({ isPro: true, isBusiness: true, tier: 'business' });
+    expect((await c.get('/api/billing/status')).json.payments[0].amount_cents).toBe(2999);
+    const sw = await c.post('/api/billing/checkout', { plan: 'pro' });
+    expect(sw.json.url).toBe('/app/billing?changed=pro');
+    expect((await c.get('/api/auth/me')).json.entitlement).toMatchObject({ tier: 'pro', isBusiness: false, isPro: true });
+    expect((await c.post('/api/billing/checkout', { plan: 'pro' })).json.url).toBe('/app/billing?already=1');
+  });
+  it('rejects unknown plans', async () => {
+    const c = await newUser();
+    expect((await c.post('/api/billing/checkout', { plan: 'enterprise' })).status).toBe(400);
+  });
+});

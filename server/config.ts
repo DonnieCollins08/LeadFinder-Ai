@@ -12,6 +12,10 @@ export const config = {
   freeDailyLeads: Number(env.FREE_DAILY_LEADS || 3),
   proPriceCents: 1999,
   proPriceLabel: '$19.99',
+  plans: {
+    pro: { name: 'Pro', cents: 1999, label: '$19.99', priceId: env.STRIPE_PRICE_ID_PRO || env.STRIPE_PRICE_ID || '' },
+    business: { name: 'Business', cents: 2999, label: '$29.99', priceId: env.STRIPE_PRICE_ID_BUSINESS || '' },
+  } as Record<'pro' | 'business', { name: string; cents: number; label: string; priceId: string }>,
   // Billing: "stripe" when STRIPE_SECRET_KEY is set, otherwise "simulated" (dev/test only).
   stripeSecretKey: env.STRIPE_SECRET_KEY || '',
   stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || '',
@@ -34,7 +38,6 @@ export const config = {
   braveSearchKey: env.BRAVE_SEARCH_API_KEY || '',
   websiteCheckAllowPrivate: bool(env.WEBSITE_CHECK_ALLOW_PRIVATE, false), // tests only
   adminEmails: (env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
-  coverageStates: (env.COVERAGE_STATES || 'MI,OH').split(',').map((s) => s.trim()),
 };
 
 export function billingMode(): 'stripe' | 'simulated' | 'disabled' {

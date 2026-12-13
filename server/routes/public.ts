@@ -6,6 +6,7 @@ import { body, z } from '../lib/http';
 import { limit } from '../lib/guards';
 import { SERVICES, OPPORTUNITY_LABELS } from '../services/scoring';
 import { DEMO_BUSINESSES } from '../services/demo-data';
+import { getEntitlement } from '../services/entitlements';
 
 export const publicRoutes = new Hono<AppEnv>();
 
@@ -14,7 +15,7 @@ publicRoutes.get('/meta', async (c) => {
   const coverage = await q(`select b.state, count(*)::int as businesses, max(j.finished_at) as last_import from businesses b
     left join import_jobs j on j.region=b.state and j.status='succeeded' where b.is_active and b.duplicate_of is null and b.removed_at is null group by b.state order by b.state`);
   return c.json({
-    appName: config.appName, price: config.proPriceLabel, freeDailyLeads: config.freeDailyLeads, categories, coverage,
+    appName: config.appName, price: config.proPriceLabel, plans: { pro: { label: config.plans.pro.label, cents: config.plans.pro.cents }, business: { label: config.plans.business.label, cents: config.plans.business.cents } }, freeDailyLeads: config.freeDailyLeads, categories, coverage,
     services: SERVICES.map((s) => ({ slug: s.slug, name: s.name })), opportunities: Object.entries(OPPORTUNITY_LABELS).map(([code, label]) => ({ code, label })),
     websiteStatuses: [
       { code: 'verified', label: 'Website verified' }, { code: 'no_website_found', label: 'No website found' }, { code: 'unavailable', label: 'Website appears unavailable' },
@@ -35,8 +36,10 @@ publicRoutes.get('/demo/search', limit('public'), (c) => {
 
 publicRoutes.post('/support', limit('public'), async (c) => {
   const b = await body(c, z.object({ email: z.string().trim().email().max(254), topic: z.enum(['general', 'billing', 'data', 'bug', 'privacy']), message: z.string().trim().min(5).max(5000), website: z.string().max(0).optional() }));
-  await q(`insert into support_messages (user_id, email, topic, message) values ($1,$2,$3,$4)`, [c.get('user')?.id || null, b.email, b.topic, b.message]);
-  return c.json({ ok: true, message: 'Thanks. We received your message and will reply by email.' });
+  const u = c.get('user');
+  const priority = u ? (await getEntitlement(u)).isBusiness : false;
+  await q(`insert into support_messages (user_id, email, topic, message, priority) values ($1,$2,$3,$4,$5)`, [u?.id || null, b.email, b.topic, b.message, priority]);
+  return c.json({ ok: true, message: priority ? 'Thanks. As a Business customer your message is prioritized; we aim to reply within 1 business day.' : 'Thanks. We received your message and will reply by email.' });
 });
 
 publicRoutes.post('/data-requests', limit('public'), async (c) => {

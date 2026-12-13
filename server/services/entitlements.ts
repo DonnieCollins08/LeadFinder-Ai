@@ -7,7 +7,9 @@ export type PlanState = 'anonymous' | 'free_available' | 'free_exhausted' | 'pro
 export type Entitlement = {
   state: PlanState;
   plan: 'none' | 'free' | 'pro';
+  tier: 'free' | 'pro' | 'business';
   isPro: boolean;
+  isBusiness: boolean;
   isAdmin: boolean;
   dailyLimit: number | null;
   usedToday: number;
@@ -15,7 +17,7 @@ export type Entitlement = {
   periodDate: string | null;
   timezone: string;
   resetsAt: string | null;
-  subscription: null | { status: string; provider: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean };
+  subscription: null | { status: string; provider: string; plan: 'pro' | 'business'; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean };
   upgradeUrl: string;
   priceLabel: string;
 };
@@ -35,16 +37,17 @@ export async function currentPeriod(tz: string): Promise<{ periodDate: string; r
 
 export async function getEntitlement(user: SessionUser | null, returnTo?: string): Promise<Entitlement> {
   const base = { upgradeUrl: upgradeUrl(returnTo), priceLabel: `${config.proPriceLabel}/month` };
-  if (!user) return { ...base, state: 'anonymous', plan: 'none', isPro: false, isAdmin: false, dailyLimit: config.freeDailyLeads, usedToday: 0, remainingToday: 0, periodDate: null, timezone: 'UTC', resetsAt: null, subscription: null };
+  if (!user) return { ...base, state: 'anonymous', plan: 'none', tier: 'free', isPro: false, isBusiness: false, isAdmin: false, dailyLimit: config.freeDailyLeads, usedToday: 0, remainingToday: 0, periodDate: null, timezone: 'UTC', resetsAt: null, subscription: null };
   const sub = await one<any>(
-    `select status, provider, current_period_end, cancel_at_period_end from subscriptions
+    `select status, provider, plan, current_period_end, cancel_at_period_end from subscriptions
      where user_id=$1 order by (status = any($2)) desc, updated_at desc limit 1`, [user.id, PRO_STATUSES]);
   // Pro = Stripe/webhook-synced status is active/trialing AND the paid period has not lapsed (1 day grace).
   const proActive = !!sub && PRO_STATUSES.includes(sub.status) && (!sub.current_period_end || new Date(sub.current_period_end).getTime() + 864e5 > Date.now());
-  const subscription = sub ? { status: sub.status, provider: sub.provider, currentPeriodEnd: sub.current_period_end, cancelAtPeriodEnd: sub.cancel_at_period_end } : null;
+  const subscription = sub ? { status: sub.status, provider: sub.provider, plan: sub.plan, currentPeriodEnd: sub.current_period_end, cancelAtPeriodEnd: sub.cancel_at_period_end } : null;
   const isAdmin = user.role === 'admin';
   if (proActive || isAdmin) {
-    return { ...base, state: isAdmin && !proActive ? 'admin' : 'pro', plan: 'pro', isPro: true, isAdmin, dailyLimit: null, usedToday: 0, remainingToday: null, periodDate: null, timezone: user.timezone, resetsAt: null, subscription };
+    const tier = proActive && sub.plan === 'business' ? 'business' : 'pro';
+    return { ...base, state: isAdmin && !proActive ? 'admin' : 'pro', plan: 'pro', tier, isPro: true, isBusiness: tier === 'business', isAdmin, dailyLimit: null, usedToday: 0, remainingToday: null, periodDate: null, timezone: user.timezone, resetsAt: null, subscription };
   }
   const { periodDate, resetsAt } = await currentPeriod(user.timezone);
   const used = (await one<{ n: number }>(`select unlocked_count as n from lead_usage_periods where user_id=$1 and period_date=$2`, [user.id, periodDate]))?.n || 0;
@@ -52,7 +55,7 @@ export async function getEntitlement(user: SessionUser | null, returnTo?: string
   let state: PlanState = remaining > 0 ? 'free_available' : 'free_exhausted';
   if (sub?.status === 'past_due' || sub?.status === 'unpaid') state = 'past_due';
   else if (sub?.status === 'canceled' && remaining > 0) state = 'canceled';
-  return { ...base, state, plan: 'free', isPro: false, isAdmin, dailyLimit: config.freeDailyLeads, usedToday: used, remainingToday: remaining, periodDate, timezone: user.timezone, resetsAt, subscription };
+  return { ...base, state, plan: 'free', tier: 'free', isPro: false, isBusiness: false, isAdmin, dailyLimit: config.freeDailyLeads, usedToday: used, remainingToday: remaining, periodDate, timezone: user.timezone, resetsAt, subscription };
 }
 
 export async function isUnlocked(userId: string, businessId: number) {

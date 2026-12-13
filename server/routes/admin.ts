@@ -19,6 +19,8 @@ adminRoutes.get('/overview', async (c) => {
     (select count(*) from users where deleted_at is null)::int users,
     (select count(*) from users where created_at > now() - interval '7 days' and deleted_at is null)::int users_7d,
     (select count(distinct user_id) from subscriptions where status in ('active','trialing'))::int pro_active,
+    (select count(distinct user_id) from subscriptions where status in ('active','trialing') and plan='business')::int business_active,
+    (select coalesce(sum(case when plan='business' then 2999 else 1999 end),0) from subscriptions where status in ('active','trialing'))::bigint mrr_cents,
     (select count(*) from subscriptions where status='past_due')::int past_due,
     (select count(*) from subscriptions where cancel_at_period_end and status='active')::int canceling,
     (select coalesce(sum(amount_cents),0) from payments where status='paid' and paid_at > now() - interval '30 days')::bigint revenue_30d_cents,
@@ -29,7 +31,7 @@ adminRoutes.get('/overview', async (c) => {
     (select count(*) from system_errors where created_at > now() - interval '24 hours')::int errors_24h,
     (select count(*) from abuse_events where created_at > now() - interval '24 hours')::int abuse_24h,
     (select count(*) from correction_requests where status='open')::int open_requests`);
-  return c.json({ stats: s, billingMode: billingMode(), mrrCents: s.pro_active * config.proPriceCents });
+  return c.json({ stats: s, billingMode: billingMode(), mrrCents: Number(s.mrr_cents) });
 });
 
 adminRoutes.get('/users', async (c) => {
@@ -53,7 +55,7 @@ adminRoutes.patch('/users/:id', async (c) => {
 });
 
 adminRoutes.get('/subscriptions', async (c) => {
-  const byStatus = await q(`select status, provider, count(*)::int n from subscriptions group by status, provider order by n desc`);
+  const byStatus = await q(`select plan, status, provider, count(*)::int n from subscriptions group by plan, status, provider order by n desc`);
   const recent = await q(`select s.status, s.provider, s.current_period_end, s.cancel_at_period_end, s.created_at, u.email from subscriptions s join users u on u.id=s.user_id order by s.updated_at desc limit 50`);
   const revenue = await q(`select to_char(date_trunc('month', paid_at), 'YYYY-MM') as month, sum(amount_cents)::bigint cents, count(*)::int payments from payments where status='paid' group by 1 order by 1 desc limit 12`);
   const failed = await q(`select p.provider_invoice_id, p.amount_cents, p.created_at, u.email from payments p join users u on u.id=p.user_id where p.status='failed' order by p.created_at desc limit 20`);
@@ -219,7 +221,7 @@ adminRoutes.post('/businesses/:id/check', async (c) => {
 
 adminRoutes.get('/requests', async (c) => {
   const corrections = await q(`select r.*, b.name as business_name from correction_requests r left join businesses b on b.id=r.business_id order by r.created_at desc limit 100`);
-  const support = await q(`select id, email, topic, message, created_at from support_messages order by created_at desc limit 100`);
+  const support = await q(`select id, email, topic, message, priority, created_at from support_messages order by priority desc, created_at desc limit 100`);
   return c.json({ corrections, support });
 });
 adminRoutes.patch('/requests/:id', async (c) => {

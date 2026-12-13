@@ -191,3 +191,17 @@ test('mobile: search, unlock and limit state work @mobile', async ({ page }) => 
   await limit.getByTestId('upgrade-limit_state').click();
   await expect(page).toHaveURL(/\/pricing\?returnTo=/);
 });
+
+test('pricing shows three plans with Pro marked best value, and Business checkout works', async ({ page }) => {
+  await page.goto('/pricing');
+  await expect(page.getByTestId('plan-pro')).toContainText('Best value');
+  await expect(page.getByTestId('plan-pro')).toContainText('$19.99');
+  await expect(page.getByTestId('plan-business')).toContainText('$29.99');
+  await expect(page.getByRole('heading', { name: 'Free', exact: true })).toBeVisible();
+  await register(page);
+  await page.goto('/pricing');
+  await page.getByTestId('checkout-business').click();
+  await expect(page.getByRole('heading', { name: 'Subscribe to LeadFinder Business' })).toBeVisible();
+  await page.getByTestId('sim-pay').click();
+  await expect(page.getByRole('heading', { name: "You're on Business" })).toBeVisible();
+});

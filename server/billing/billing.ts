@@ -30,17 +30,18 @@ export async function stripe(method: 'GET' | 'POST', path: string, params?: Reco
   return j;
 }
 
-export type SubUpdate = { userId: string; provider: 'stripe' | 'simulated'; subscriptionId: string; customerId?: string | null; status: string; priceId?: string | null;
+export type Plan = 'pro' | 'business';
+export type SubUpdate = { userId: string; provider: 'stripe' | 'simulated'; plan?: Plan; subscriptionId: string; customerId?: string | null; status: string; priceId?: string | null;
   periodStart?: Date | null; periodEnd?: Date | null; cancelAtPeriodEnd?: boolean; canceledAt?: Date | null };
 
 export async function applySubscription(u: SubUpdate) {
-  await q(`insert into subscriptions (user_id, provider, provider_subscription_id, provider_customer_id, status, price_id, current_period_start, current_period_end, cancel_at_period_end, canceled_at)
-    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-    on conflict (provider_subscription_id) do update set status=excluded.status, price_id=coalesce(excluded.price_id, subscriptions.price_id),
+  await q(`insert into subscriptions (user_id, provider, provider_subscription_id, provider_customer_id, status, price_id, current_period_start, current_period_end, cancel_at_period_end, canceled_at, plan)
+    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,coalesce($11,'pro'))
+    on conflict (provider_subscription_id) do update set status=excluded.status, plan=coalesce($11, subscriptions.plan), price_id=coalesce(excluded.price_id, subscriptions.price_id),
       current_period_start=coalesce(excluded.current_period_start, subscriptions.current_period_start), current_period_end=coalesce(excluded.current_period_end, subscriptions.current_period_end),
       cancel_at_period_end=excluded.cancel_at_period_end, canceled_at=excluded.canceled_at, provider_customer_id=coalesce(excluded.provider_customer_id, subscriptions.provider_customer_id), updated_at=now()`,
-    [u.userId, u.provider, u.subscriptionId, u.customerId ?? null, u.status, u.priceId ?? null, u.periodStart ?? null, u.periodEnd ?? null, !!u.cancelAtPeriodEnd, u.canceledAt ?? null]);
-  await q(`insert into audit_logs (actor_user_id, action, target, details) values ($1,'subscription.sync',$2,$3)`, [u.userId, u.subscriptionId, JSON.stringify({ status: u.status, provider: u.provider })]);
+    [u.userId, u.provider, u.subscriptionId, u.customerId ?? null, u.status, u.priceId ?? null, u.periodStart ?? null, u.periodEnd ?? null, !!u.cancelAtPeriodEnd, u.canceledAt ?? null, u.plan ?? null]);
+  await q(`insert into audit_logs (actor_user_id, action, target, details) values ($1,'subscription.sync',$2,$3)`, [u.userId, u.subscriptionId, JSON.stringify({ status: u.status, provider: u.provider, plan: u.plan })]);
 }
 
 export async function recordPayment(p: { userId: string; provider: string; invoiceId: string; amountCents: number; currency: string; status: string; url?: string | null; paidAt?: Date | null }) {
@@ -49,14 +50,19 @@ export async function recordPayment(p: { userId: string; provider: string; invoi
     [p.userId, p.provider, p.invoiceId, p.amountCents, p.currency, p.status, p.url ?? null, p.paidAt ?? null]);
 }
 
-export async function createCheckout(user: { id: string; email: string }, returnTo: string): Promise<{ url: string; mode: string }> {
+export async function createCheckout(user: { id: string; email: string }, returnTo: string, plan: Plan = 'pro'): Promise<{ url: string; mode: string }> {
   const mode = billingMode();
   if (mode === 'disabled') throw new Error('Billing is not configured.');
-  const existing = await one(`select 1 from subscriptions where user_id=$1 and status in ('active','trialing') and (current_period_end is null or current_period_end > now())`, [user.id]);
-  if (existing) return { url: `/app/billing?already=1`, mode };
+  const existing = await one<{ plan: Plan }>(`select plan from subscriptions where user_id=$1 and status in ('active','trialing') and (current_period_end is null or current_period_end > now()) order by updated_at desc limit 1`, [user.id]);
+  if (existing) {
+    if (existing.plan === plan) return { url: `/app/billing?already=1`, mode };
+    // Plan change: Stripe handles proration in its customer portal; simulated mode switches directly.
+    if (mode === 'simulated') { await switchSimulatedPlan(user.id, plan); return { url: `/app/billing?changed=${plan}`, mode }; }
+    return { url: (await portalUrl(user.id, '/app/billing')) || '/app/billing', mode };
+  }
   if (mode === 'simulated') {
     const id = `sim_cs_${randomToken(12)}`;
-    await q(`insert into checkout_sessions (id, user_id, provider, return_to) values ($1,$2,'simulated',$3)`, [id, user.id, returnTo]);
+    await q(`insert into checkout_sessions (id, user_id, provider, return_to, plan) values ($1,$2,'simulated',$3,$4)`, [id, user.id, returnTo, plan]);
     return { url: `/checkout/test/${id}`, mode };
   }
   let customer = (await one<{ stripe_customer_id: string | null }>(`select stripe_customer_id from users where id=$1`, [user.id]))?.stripe_customer_id;
@@ -65,16 +71,17 @@ export async function createCheckout(user: { id: string; email: string }, return
     customer = c.id as string;
     await q(`update users set stripe_customer_id=$2 where id=$1`, [user.id, customer]);
   }
-  const lineItem = config.stripePriceId
-    ? { price: config.stripePriceId, quantity: 1 }
-    : { quantity: 1, price_data: { currency: 'usd', unit_amount: config.proPriceCents, recurring: { interval: 'month' }, product_data: { name: `${config.appName} Pro` } } };
+  const p = config.plans[plan];
+  const lineItem = p.priceId
+    ? { price: p.priceId, quantity: 1 }
+    : { quantity: 1, price_data: { currency: 'usd', unit_amount: p.cents, recurring: { interval: 'month' }, product_data: { name: `${config.appName} ${p.name}` } } };
   const s = await stripe('POST', '/checkout/sessions', {
     mode: 'subscription', customer, client_reference_id: user.id, line_items: [lineItem],
     success_url: `${config.appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}&returnTo=${encodeURIComponent(returnTo)}`,
     cancel_url: `${config.appUrl}/pricing?canceled=1&returnTo=${encodeURIComponent(returnTo)}`,
-    subscription_data: { metadata: { user_id: user.id } }, metadata: { user_id: user.id }, allow_promotion_codes: 'false',
+    subscription_data: { metadata: { user_id: user.id, plan } }, metadata: { user_id: user.id, plan }, allow_promotion_codes: 'false',
   });
-  await q(`insert into checkout_sessions (id, user_id, provider, return_to) values ($1,$2,'stripe',$3) on conflict do nothing`, [s.id, user.id, returnTo]);
+  await q(`insert into checkout_sessions (id, user_id, provider, return_to, plan) values ($1,$2,'stripe',$3,$4) on conflict do nothing`, [s.id, user.id, returnTo, plan]);
   return { url: s.url, mode };
 }
 
@@ -87,9 +94,9 @@ export async function completeSimulatedCheckout(sessionId: string, userId: strin
   const subId = `sim_sub_${randomToken(10)}`;
   // Route through the same event handler a Stripe webhook would hit.
   await handleBillingEvent({ id: `sim_evt_${randomToken(10)}`, type: 'customer.subscription.created', provider: 'simulated',
-    data: { userId, subscriptionId: subId, status: 'active', periodStart: now, periodEnd: end } });
+    data: { userId, subscriptionId: subId, status: 'active', periodStart: now, periodEnd: end, plan: cs.plan } });
   await handleBillingEvent({ id: `sim_evt_${randomToken(10)}`, type: 'invoice.paid', provider: 'simulated',
-    data: { userId, invoiceId: `sim_in_${randomToken(10)}`, amountCents: config.proPriceCents, currency: 'usd', paidAt: now } });
+    data: { userId, invoiceId: `sim_in_${randomToken(10)}`, amountCents: config.plans[cs.plan as Plan].cents, currency: 'usd', paidAt: now } });
   await q(`update checkout_sessions set status='complete', completed_at=now() where id=$1`, [sessionId]);
   return { ok: true as const, returnTo: cs.return_to };
 }
@@ -103,7 +110,7 @@ export async function handleBillingEvent(ev: NormalizedEvent) {
   try {
     if (ev.provider === 'simulated') {
       const d = ev.data;
-      if (ev.type.startsWith('customer.subscription.')) await applySubscription({ userId: d.userId, provider: 'simulated', subscriptionId: d.subscriptionId, status: d.status, periodStart: d.periodStart, periodEnd: d.periodEnd, cancelAtPeriodEnd: d.cancelAtPeriodEnd, canceledAt: d.canceledAt });
+      if (ev.type.startsWith('customer.subscription.')) await applySubscription({ userId: d.userId, provider: 'simulated', plan: d.plan, subscriptionId: d.subscriptionId, status: d.status, periodStart: d.periodStart, periodEnd: d.periodEnd, cancelAtPeriodEnd: d.cancelAtPeriodEnd, canceledAt: d.canceledAt });
       if (ev.type === 'invoice.paid' || ev.type === 'invoice.payment_failed') await recordPayment({ userId: d.userId, provider: 'simulated', invoiceId: d.invoiceId, amountCents: d.amountCents, currency: d.currency, status: ev.type === 'invoice.paid' ? 'paid' : 'failed', paidAt: d.paidAt });
     } else await handleStripeEvent(ev.type, ev.data);
     await q(`update webhook_events set processed_at=now() where id=$1`, [ev.id]);
@@ -125,9 +132,18 @@ async function userForStripe(obj: any): Promise<string | null> {
 }
 const ts = (n?: number | null) => (n ? new Date(n * 1000) : null);
 
+export function planForStripe(sub: any): Plan {
+  const item = sub.items?.data?.[0];
+  const priceId = item?.price?.id;
+  if (priceId && priceId === config.plans.business.priceId) return 'business';
+  if (priceId && priceId === config.plans.pro.priceId) return 'pro';
+  if (sub.metadata?.plan === 'business' || item?.price?.unit_amount === config.plans.business.cents) return 'business';
+  return 'pro';
+}
+
 async function syncStripeSubscription(sub: any, userId: string) {
   const item = sub.items?.data?.[0];
-  await applySubscription({ userId, provider: 'stripe', subscriptionId: sub.id, customerId: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id,
+  await applySubscription({ userId, provider: 'stripe', plan: planForStripe(sub), subscriptionId: sub.id, customerId: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id,
     status: sub.status, priceId: item?.price?.id, periodStart: ts(item?.current_period_start ?? sub.current_period_start), periodEnd: ts(item?.current_period_end ?? sub.current_period_end),
     cancelAtPeriodEnd: !!sub.cancel_at_period_end, canceledAt: ts(sub.canceled_at) });
 }
@@ -172,14 +188,22 @@ export async function portalUrl(userId: string, returnPath: string) {
 export async function simulatedManage(userId: string, action: 'cancel' | 'resume' | 'fail_renewal' | 'expire') {
   const sub = await one<any>(`select * from subscriptions where user_id=$1 and provider='simulated' order by updated_at desc limit 1`, [userId]);
   if (!sub) return false;
-  const base = { userId, subscriptionId: sub.provider_subscription_id, periodStart: sub.current_period_start, periodEnd: sub.current_period_end };
+  const base = { userId, subscriptionId: sub.provider_subscription_id, periodStart: sub.current_period_start, periodEnd: sub.current_period_end, plan: sub.plan };
   const id = `sim_evt_${randomToken(10)}`;
   if (action === 'cancel') await handleBillingEvent({ id, type: 'customer.subscription.updated', provider: 'simulated', data: { ...base, status: sub.status, cancelAtPeriodEnd: true } });
   if (action === 'resume') await handleBillingEvent({ id, type: 'customer.subscription.updated', provider: 'simulated', data: { ...base, status: 'active', cancelAtPeriodEnd: false } });
   if (action === 'fail_renewal') {
     await handleBillingEvent({ id, type: 'customer.subscription.updated', provider: 'simulated', data: { ...base, status: 'past_due' } });
-    await handleBillingEvent({ id: id + 'i', type: 'invoice.payment_failed', provider: 'simulated', data: { userId, invoiceId: `sim_in_${randomToken(10)}`, amountCents: config.proPriceCents, currency: 'usd' } });
+    await handleBillingEvent({ id: id + 'i', type: 'invoice.payment_failed', provider: 'simulated', data: { userId, invoiceId: `sim_in_${randomToken(10)}`, amountCents: config.plans[sub.plan as Plan].cents, currency: 'usd' } });
   }
   if (action === 'expire') await handleBillingEvent({ id, type: 'customer.subscription.deleted', provider: 'simulated', data: { ...base, status: 'canceled', canceledAt: new Date() } });
+  return true;
+}
+
+export async function switchSimulatedPlan(userId: string, plan: Plan) {
+  const sub = await one<any>(`select * from subscriptions where user_id=$1 and provider='simulated' order by updated_at desc limit 1`, [userId]);
+  if (!sub) return false;
+  await handleBillingEvent({ id: `sim_evt_${randomToken(10)}`, type: 'customer.subscription.updated', provider: 'simulated',
+    data: { userId, subscriptionId: sub.provider_subscription_id, status: sub.status, plan, periodStart: sub.current_period_start, periodEnd: sub.current_period_end, cancelAtPeriodEnd: sub.cancel_at_period_end } });
   return true;
 }

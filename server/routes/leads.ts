@@ -68,7 +68,10 @@ leadRoutes.post('/businesses/:id/unlock', requireUser, limit('unlock'), async (c
 
 leadRoutes.post('/businesses/:id/check-website', requireUser, requirePro('Website analysis'), limit('check'), async (c) => {
   const id = idParam(c.req.param('id'));
-  const recent = await one(`select 1 from website_checks where business_id=$1 and checked_at > now() - interval '1 day'`, [id]);
+  // Business plan perk: priority re-checks (hourly instead of daily).
+  const ent = await getEntitlement(c.get('user')!);
+  const window = ent.isBusiness ? '1 hour' : '1 day';
+  const recent = await one(`select 1 from website_checks where business_id=$1 and checked_at > now() - interval '${window}'`, [id]);
   if (recent) return c.json({ ok: true, cached: true });
   const o = await runCheckForBusiness(id);
   return c.json({ ok: true, cached: false, status: o.status_class });

@@ -4,7 +4,7 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { SlidersHorizontal, Search as SearchIcon, LocateFixed, Download, MapPinOff } from 'lucide-react';
 import { api, download } from '@/lib/api';
-import { useMe, useMeta } from '@/lib/session';
+import { useMe, useMeta, coverageText } from '@/lib/session';
 import { Button, Checkbox, Dialog, DialogContent, Empty, ErrorNote, Field, Input, Select, Skeleton } from '@/components/ui';
 import { LeadDetail, ResultsTable } from '@/components/leads';
 import { LimitReached, PageHeader, UpgradeLink } from '@/components/shell';
@@ -51,7 +51,7 @@ export default function SearchPage() {
         <select id="s-rad" className="sentence-select" value={draft.radius || '25'} onChange={(e) => setDraft({ ...draft, radius: e.target.value })}>{[5, 10, 25, 50, 100, 200].map((r) => <option key={r} value={r}>{r} miles</option>)}</select>{' '}
         of{' '}
         <label className="sr-only" htmlFor="s-loc">City, state or ZIP</label>
-        <input id="s-loc" className="sentence-input w-48" placeholder="Toledo, OH or 48201" value={draft.lat ? 'my location' : draft.location || ''} onChange={(e) => setDraft({ ...draft, location: e.target.value, lat: '', lon: '' })} maxLength={120} />{' '}
+        <input id="s-loc" className="sentence-input w-48" placeholder="Austin, TX or 48201" value={draft.lat ? 'my location' : draft.location || ''} onChange={(e) => setDraft({ ...draft, location: e.target.value, lat: '', lon: '' })} maxLength={120} />{' '}
         that{' '}
         <label className="sr-only" htmlFor="s-opp">Opportunity</label>
         <select id="s-opp" className="sentence-select" value={draft.opportunity || ''} onChange={(e) => setDraft({ ...draft, opportunity: e.target.value })}>
@@ -63,7 +63,7 @@ export default function SearchPage() {
         <Button type="submit" loading={search.isFetching}><SearchIcon className="size-4" />Search</Button>
         <Button type="button" variant="secondary" onClick={() => setFiltersOpen(true)}><SlidersHorizontal className="size-4" />More filters</Button>
         <Button type="button" variant="ghost" onClick={useMyLocation}><LocateFixed className="size-4" />Use my location</Button>
-        <span className="w-full text-xs text-muted sm:ml-auto sm:w-auto">Coverage: {meta.data?.coverage.length ? meta.data.coverage.map((c) => `${c.state} (${c.businesses.toLocaleString()})`).join(', ') : 'loading…'}</span>
+        <span className="w-full text-xs text-muted sm:ml-auto sm:w-auto" title={meta.data?.coverage.map((c) => `${c.state}: ${c.businesses.toLocaleString()}`).join(', ')}>Coverage: {coverageText(meta.data, true)} · {(meta.data?.coverage.reduce((a, c) => a + c.businesses, 0) || 0).toLocaleString()} businesses</span>
       </div>
     </form>
 
@@ -85,7 +85,7 @@ export default function SearchPage() {
 
     <div className="mt-6">
       {ent && !ent.isPro && ent.remainingToday === 0 && <div className="mb-4"><LimitReached ent={ent} compact /></div>}
-      {!hasQuery ? <Empty icon={<SearchIcon className="size-6" />} title="Start with a place">Pick an industry and enter a city or ZIP in Michigan or Ohio. Try "towing companies within 50 miles of Toledo, OH that have no website listed".</Empty>
+      {!hasQuery ? <Empty icon={<SearchIcon className="size-6" />} title="Start with a place">Pick an industry and enter a city or ZIP anywhere we cover. Try "towing companies within 50 miles of Toledo, OH that have no website listed", or "roofers near Austin, TX".</Empty>
         : search.isLoading ? <div className="space-y-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-14" />)}</div>
         : search.error ? <ErrorNote error={search.error} onRetry={() => search.refetch()} />
         : d && <>

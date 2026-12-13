@@ -9,7 +9,7 @@ import { getEntitlement } from '../services/entitlements';
 
 export const billingRoutes = new Hono<AppEnv>();
 
-billingRoutes.get('/config', (c) => c.json({ mode: billingMode(), price: config.proPriceLabel, priceCents: config.proPriceCents, testMode: billingMode() !== 'stripe' || config.stripeSecretKey.startsWith('sk_test') }));
+billingRoutes.get('/config', (c) => c.json({ mode: billingMode(), price: config.proPriceLabel, priceCents: config.proPriceCents, plans: Object.fromEntries(Object.entries(config.plans).map(([k, v]) => [k, { name: v.name, cents: v.cents, label: v.label }])), testMode: billingMode() !== 'stripe' || config.stripeSecretKey.startsWith('sk_test') }));
 
 billingRoutes.post('/upgrade-click', async (c) => {
   const b = await body(c, z.object({ source: z.string().max(60) }));
@@ -18,16 +18,17 @@ billingRoutes.post('/upgrade-click', async (c) => {
 });
 
 billingRoutes.post('/checkout', requireUser, limit('write'), async (c) => {
-  const b = await body(c, z.object({ returnTo: z.string().max(2000).optional() }).default({}));
+  const b = await body(c, z.object({ returnTo: z.string().max(2000).optional(), plan: z.enum(['pro', 'business']).optional() }).default({}));
   const u = c.get('user')!;
-  const r = await createCheckout(u, safeReturnTo(b.returnTo, '/app'));
+  const r = await createCheckout(u, safeReturnTo(b.returnTo, '/app'), b.plan || 'pro');
   return c.json(r);
 });
 
 billingRoutes.get('/checkout/:id', requireUser, async (c) => {
-  const cs = await one<any>(`select id, status, provider, return_to, created_at from checkout_sessions where id=$1 and user_id=$2`, [c.req.param('id'), c.get('user')!.id]);
+  const cs = await one<any>(`select id, status, provider, return_to, plan, created_at from checkout_sessions where id=$1 and user_id=$2`, [c.req.param('id'), c.get('user')!.id]);
   if (!cs) throw new ApiError(404, 'not_found', 'Checkout session not found.');
-  return c.json({ session: cs, price: config.proPriceLabel });
+  const p = config.plans[cs.plan as 'pro' | 'business'];
+  return c.json({ session: cs, price: p.label, planName: p.name });
 });
 
 billingRoutes.post('/simulated/:id/complete', requireUser, limit('write'), async (c) => {

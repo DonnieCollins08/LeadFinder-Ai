@@ -94,17 +94,19 @@ export function BillingPage() {
   const ent = q.data.entitlement; const sub = ent.subscription;
   return <div className="max-w-3xl">
     <PageHeader title="Subscription" />
-    {sp.get('already') && <p className="mb-4 rounded-md bg-sign-soft px-4 py-3 text-sm text-sign">You're already on Pro.</p>}
+    {sp.get('already') && <p className="mb-4 rounded-md bg-sign-soft px-4 py-3 text-sm text-sign">You're already on this plan.</p>}
+    {sp.get('changed') && <p className="mb-4 rounded-md bg-sign-soft px-4 py-3 text-sm text-sign">Plan changed to {sp.get('changed') === 'business' ? 'Business' : 'Pro'}.</p>}
     {q.data.mode === 'simulated' && <p className="mb-4 rounded-md border border-amber/40 bg-amber-soft px-4 py-3 text-sm">Test mode: payments are simulated and no card is charged. Add Stripe test keys to use real Stripe Checkout.</p>}
     <Panel className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div><p className="text-sm text-muted">Current plan</p><p className="text-xl font-semibold">{ent.isPro ? 'LeadFinder Pro' : 'Free'}</p>
-          <p className="mt-1 text-sm text-muted">{ent.isPro ? `${ent.priceLabel}${sub?.currentPeriodEnd ? ` · ${sub.cancelAtPeriodEnd ? 'ends' : 'renews'} ${date(sub.currentPeriodEnd)}` : ''}` : `${ent.dailyLimit} free leads per day · ${ent.remainingToday} left today`}</p>
+        <div><p className="text-sm text-muted">Current plan</p><p className="text-xl font-semibold">{ent.tier === 'business' ? 'LeadFinder Business' : ent.isPro ? 'LeadFinder Pro' : 'Free'}</p>
+          <p className="mt-1 text-sm text-muted">{ent.isPro ? `${ent.tier === 'business' ? '$29.99/month' : ent.priceLabel}${sub?.currentPeriodEnd ? ` · ${sub.cancelAtPeriodEnd ? 'ends' : 'renews'} ${date(sub.currentPeriodEnd)}` : ''}` : `${ent.dailyLimit} free leads per day · ${ent.remainingToday} left today`}</p>
           {sub?.status === 'past_due' && <Badge tone="amber" className="mt-2">Payment failed</Badge>}</div>
         {ent.isPro ? (q.data.mode === 'stripe' ? <Button variant="secondary" onClick={() => portal.mutate()} loading={portal.isPending}>Manage billing</Button> : null) : <UpgradeLink source="billing_page">Upgrade to Pro · {ent.priceLabel}</UpgradeLink>}
       </div>
       {q.data.mode === 'simulated' && sub && <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
         {sub.cancelAtPeriodEnd ? <Button size="sm" variant="secondary" onClick={() => manage.mutate('resume')}>Resume subscription</Button> : ent.isPro && <Button size="sm" variant="secondary" onClick={() => manage.mutate('cancel')}>Cancel at period end</Button>}
+        {ent.isPro && <Button asChild size="sm" variant="secondary"><Link to="/pricing">Change plan</Link></Button>}
         <Button size="sm" variant="ghost" onClick={() => manage.mutate('fail_renewal')}>Simulate failed renewal</Button>
         <Button size="sm" variant="ghost" onClick={() => manage.mutate('expire')}>Simulate subscription ending</Button>
       </div>}
@@ -173,7 +175,7 @@ export function HelpPage() {
     ['How do free leads work?', <>You get 3 free leads per calendar day. Searching and browsing are free; a lead counts when you unlock its details. Each business counts once per account, so re-opening a lead is free. Your allowance resets at midnight in your timezone (set in <Link to="/app/settings" className="underline">Settings</Link>).</>],
     ['What does "No website listed" mean?', 'OpenStreetMap has no website for that business. That is a hint, not proof: they may still have one. "No website found" is only shown after a check across our configured sources finds nothing.'],
     ['What is the opportunity score?', 'A 0–100 measure of how much public evidence points to a gap you could help with, like a missing website, no HTTPS or no online booking, plus whether there is a way to contact them. It is not a prediction that they will buy.'],
-    ['Where does the data come from?', <>Mainly OpenStreetMap, a community-maintained map, updated monthly. See <Link to="/data-sources" className="underline">Data sources</Link>. Coverage is currently Michigan and Ohio.</>],
+    ['Where does the data come from?', <>Mainly OpenStreetMap, a community-maintained map, updated monthly. See <Link to="/data-sources" className="underline">Data sources</Link>. Coverage spans the US; the Data sources page shows live counts by state.</>],
     ['Something is wrong with a listing', <>Use <Link to="/contact" className="underline">Contact</Link> and choose "Data correction", or the "Request a correction" link on any lead.</>],
     ['Can LeadFinder email or call prospects for me?', 'No. LeadFinder finds prospects and drafts outreach; you review and send everything yourself. Follow anti-spam and telemarketing laws (CAN-SPAM, TCPA, Do Not Call).'],
     ['Are there limits on Pro?', <>No monthly limits or credits. Short per-minute safeguards stop automated scraping and protect the service; normal use never hits them. See the <Link to="/acceptable-use" className="underline">acceptable use policy</Link>.</>],

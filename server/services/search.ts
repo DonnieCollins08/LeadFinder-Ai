@@ -28,7 +28,9 @@ export const searchSchema = z.object({
 });
 export type SearchParams = z.infer<typeof searchSchema>;
 
-const STATE_NAMES: Record<string, string> = { michigan: 'MI', ohio: 'OH', mi: 'MI', oh: 'OH' };
+export const STATE_CODES = new Set(['AK', 'AL', 'AR', 'AZ', 'CA', 'CO', 'CT', 'DC', 'DE', 'FL', 'GA', 'HI', 'IA', 'ID', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'MD', 'ME', 'MI', 'MN', 'MO', 'MS', 'MT', 'NC', 'ND', 'NE', 'NH', 'NJ', 'NM', 'NV', 'NY', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VA', 'VT', 'WA', 'WI', 'WV', 'WY']);
+const STATE_NAMES: Record<string, string> = { 'alabama': 'AL', 'alaska': 'AK', 'arizona': 'AZ', 'arkansas': 'AR', 'california': 'CA', 'colorado': 'CO', 'connecticut': 'CT', 'delaware': 'DE', 'district of columbia': 'DC', 'washington dc': 'DC', 'washington d.c.': 'DC', 'florida': 'FL', 'georgia': 'GA', 'hawaii': 'HI', 'idaho': 'ID', 'illinois': 'IL', 'indiana': 'IN', 'iowa': 'IA', 'kansas': 'KS', 'kentucky': 'KY', 'louisiana': 'LA', 'maine': 'ME', 'maryland': 'MD', 'massachusetts': 'MA', 'michigan': 'MI', 'minnesota': 'MN', 'mississippi': 'MS', 'missouri': 'MO', 'montana': 'MT', 'nebraska': 'NE', 'nevada': 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ', 'new mexico': 'NM', 'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', 'ohio': 'OH', 'oklahoma': 'OK', 'oregon': 'OR', 'pennsylvania': 'PA', 'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', 'tennessee': 'TN', 'texas': 'TX', 'utah': 'UT', 'vermont': 'VT', 'virginia': 'VA', 'washington': 'WA', 'west virginia': 'WV', 'wisconsin': 'WI', 'wyoming': 'WY' };
+function stateCode(s: string): string | undefined { const t = s.trim().toLowerCase().replace(/\.$/, ''); if (STATE_NAMES[t]) return STATE_NAMES[t]; const u = t.toUpperCase(); return STATE_CODES.has(u) ? u : undefined; }
 
 export type Center = { lat: number; lon: number; label: string; kind: 'place' | 'zip' | 'coords' };
 
@@ -39,14 +41,20 @@ export async function resolveLocation(p: SearchParams): Promise<{ center: Center
   if (zip) {
     const z = await one<any>(`select avg(lat) lat, avg(lon) lon, count(*) n, min(state) state from businesses where postcode=$1 and is_active`, [zip]);
     if (z?.n > 0) return { center: { lat: z.lat, lon: z.lon, label: `ZIP ${zip}`, kind: 'zip' }, state: z.state };
-    return { center: null, error: `ZIP code ${zip} is outside our current coverage or has no imported businesses yet.` };
+    // Unknown ZIP: fall back to the city/state in the same text ("Detroit, MI 48201"), if any.
+    const rest = p.location?.replace(zip, '').replace(/[\s,]+$/, '').trim();
+    if (!rest) return { center: null, error: `ZIP code ${zip} has no imported businesses yet. Try the city name instead.` };
+    p = { ...p, zip: undefined, location: rest };
   }
   let city = p.city, state = p.state?.toUpperCase();
   if (p.location) {
     const parts = p.location.split(',').map((s) => s.trim()).filter(Boolean);
-    const last = parts.length > 1 ? parts[parts.length - 1].toLowerCase() : '';
-    if (last && (STATE_NAMES[last] || /^[a-z]{2}$/.test(last))) { state = STATE_NAMES[last] || last.toUpperCase(); city = parts.slice(0, -1).join(', '); }
-    else if (STATE_NAMES[p.location.toLowerCase()]) { state = STATE_NAMES[p.location.toLowerCase()]; city = undefined; }
+    const last = parts.length > 1 ? stateCode(parts[parts.length - 1].replace(/\s+\d{5}$/, '')) : undefined;
+    // Also accept "Austin TX" without a comma.
+    const tail = !last ? p.location.match(/^(.*\S)\s+([A-Za-z]{2})$/) : null;
+    if (last) { state = last; city = parts.slice(0, -1).join(', '); }
+    else if (tail && stateCode(tail[2])) { state = stateCode(tail[2]); city = tail[1]; }
+    else if (stateCode(p.location)) { state = stateCode(p.location); city = undefined; }
     else city = p.location;
   }
   if (!city) return { center: null, state };
@@ -55,7 +63,10 @@ export async function resolveLocation(p: SearchParams): Promise<{ center: Center
      order by case place_type when 'city' then 0 when 'town' then 1 when 'village' then 2 when 'suburb' then 3 else 4 end, population desc nulls last limit 1`,
     [city, state || null]);
   if (place) return { center: { lat: place.lat, lon: place.lon, label: `${place.name}, ${place.state}`, kind: 'place' }, state: place.state, city: place.name };
-  return { center: null, state, city, error: `We couldn't find "${p.location || city}" in our coverage area (currently Michigan and Ohio).` };
+  const covered = await one<{ n: number }>(`select count(distinct state)::int n from businesses where is_active`);
+  return { center: null, state, city, error: state && !(await one(`select 1 from businesses where state=$1 and is_active limit 1`, [state]))
+    ? `${state} hasn't been imported yet. We currently cover ${covered?.n || 0} state${covered?.n === 1 ? '' : 's'}.`
+    : `We couldn't find "${p.location || city}". Try "City, ST" (for example "Austin, TX") or a 5-digit ZIP code.` };
 }
 
 type Row = Record<string, any>;

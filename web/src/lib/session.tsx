@@ -29,5 +29,6 @@ export function coverageText(meta?: Meta, short = false) {
   if (n >= 51) return short ? 'all 50 states + DC' : 'every US state and Washington, DC';
   if (n === 0) return short ? 'no regions yet' : 'no regions yet (data import pending)';
   if (n <= 3) return meta!.coverage.map((c) => c.state).join(', ');
+  if (n >= 30) return short ? `${n} states, most of the US` : `${n} US states, covering most of the country`;
   return `${n} US states`;
 }

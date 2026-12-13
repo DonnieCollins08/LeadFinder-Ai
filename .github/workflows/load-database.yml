@@ -20,15 +20,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      # Accept a few spellings of the secret name (GitHub stores names in upper case).
-      DATABASE_URL: ${{ secrets.DATABASE_URL || secrets.DATABASEURL || secrets.DATABASE || secrets.DATABASEBASE || secrets.DB_URL || secrets.DBURL || secrets.SUPABASE_DATABASE_URL }}
+      # Option A (easiest): save only the password as the secret DBPASSWORD; the link is built here
+      # from the non-secret project details below, with the password safely encoded.
+      DB_PASSWORD: ${{ secrets.DBPASSWORD || secrets.DB_PASSWORD || secrets.PASSWORD }}
+      DB_USER: postgres.xljzppaczlhlqukezoag
+      DB_HOST: aws-2-us-east-1.pooler.supabase.com
+      # Option B: a full connection link in DATABASE_URL (or a few other spellings).
+      DATABASE_URL_SECRET: ${{ secrets.DATABASE_URL || secrets.DATABASEURL || secrets.DATABASE || secrets.DATABASEBASE || secrets.DB_URL || secrets.DBURL || secrets.SUPABASE_DATABASE_URL }}
     steps:
-      - name: Check the DATABASE_URL secret is set
+      - name: Build the database link
         run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::error::No database secret found. Add a repository secret named DATABASE_URL (or DATABASE) under Settings → Secrets and variables → Actions."
+          if [ -n "$DB_PASSWORD" ]; then
+            URL=$(node -e 'const e=encodeURIComponent; const p=process.env; process.stdout.write(`postgresql://${p.DB_USER}:${e(p.DB_PASSWORD.trim())}@${p.DB_HOST}:5432/postgres`)')
+          else
+            URL="$DATABASE_URL_SECRET"
+          fi
+          if [ -z "$URL" ]; then
+            echo "::error::No database secret found. Add a repository secret named DBPASSWORD (just your Supabase database password)."
             exit 1
           fi
+          echo "::add-mask::$URL"
+          echo "DATABASE_URL=$URL" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:

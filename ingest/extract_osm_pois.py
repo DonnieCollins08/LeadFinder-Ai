@@ -32,6 +32,7 @@ KEEP_TAG_PREFIXES = ("addr:", "contact:", "phone", "email", "website", "url", "o
                      "brand", "operator", "check_date", "start_date", "opening_date",
                      "disused", "was:", "description", "cuisine", "facebook", "instagram",
                      "twitter", "service", "takeaway", "delivery", "reservation", "name")
+PLACE_KINDS = {"city", "town", "village", "hamlet", "suburb", "neighbourhood"}
 CATEGORY_KEYS = ("shop", "craft", "office", "healthcare", "amenity", "leisure", "tourism",
                  "emergency", "man_made")
 
@@ -64,6 +65,7 @@ class Handler(osmium.SimpleHandler):
         self.out = out
         self.state = state
         self.count = 0
+        self.places = 0
 
     def _emit(self, otype, obj, lat, lon):
         rec = {
@@ -76,8 +78,19 @@ class Handler(osmium.SimpleHandler):
         self.count += 1
 
     def node(self, n):
-        if is_business(n.tags) and n.location.valid():
+        if not n.location.valid():
+            return
+        if is_business(n.tags):
             self._emit("node", n, n.location.lat, n.location.lon)
+        elif n.tags.get("place") in PLACE_KINDS and "name" in n.tags:
+            # Populated places form the local gazetteer used for "City, ST" searches,
+            # so production never depends on a public geocoding server.
+            rec = {"src": "osm", "kind": "place", "osm_id": n.id, "name": n.tags["name"],
+                   "place": n.tags["place"], "lat": round(n.location.lat, 7),
+                   "lon": round(n.location.lon, 7), "state": self.state,
+                   "population": n.tags.get("population")}
+            self.out.write(json.dumps(rec, separators=(",", ":"), ensure_ascii=False) + "\n")
+            self.places += 1
 
     def way(self, w):
         if not is_business(w.tags):
@@ -97,7 +110,7 @@ def main():
     with gzip.open(dst, "wt", encoding="utf-8") as out:
         h = Handler(out, state)
         h.apply_file(src, locations=True, idx="flex_mem")
-    print(f"{state}: wrote {h.count} business features to {dst}")
+    print(f"{state}: wrote {h.count} business features and {h.places} places to {dst}")
 
 
 if __name__ == "__main__":

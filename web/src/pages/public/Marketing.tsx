@@ -29,7 +29,7 @@ export function DemoSearch({ compact }: { compact?: boolean }) {
         <label className="sr-only" htmlFor="d-loc">Location</label><select id="d-loc" className="sentence-select" value={st} onChange={(e) => setSt(e.target.value)}>{DEMO_PLACES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>{' '}
         that{' '}
         <label className="sr-only" htmlFor="d-op">Opportunity</label><select id="d-op" className="sentence-select" value={op} onChange={(e) => setOp(e.target.value)}>{DEMO_OPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></p>
-      <p className="mt-1 text-xs text-faint">Demo with fictional businesses. Sign up free to search real businesses in most of the US.</p>
+      <p className="mt-1 text-xs text-faint">Demo with fictional businesses. Sign up free to search real businesses nationwide.</p>
     </div>
     <ul className="divide-y divide-line" aria-live="polite">
       {q.data?.results.length === 0 && <li className="p-5 text-[13px] text-muted">No demo businesses match. Real searches suggest how to widen the search, and never pad results with made-up businesses.</li>}

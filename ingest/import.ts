@@ -37,6 +37,8 @@ async function* readItems(file: string): AsyncGenerator<ImportItem> {
 async function main() {
   if (!files.length) { console.error('usage: import.ts <file.ndjson.gz>...'); process.exit(1); }
   await client.connect();
+  // Big states take minutes to de-duplicate; hosted Postgres (Supabase) cancels long statements by default.
+  await client.query('set statement_timeout = 0');
   for (const file of files) {
     const region = path.basename(file).split('.')[0].toUpperCase();
     const mf = path.join(path.dirname(file), 'MANIFEST.txt');

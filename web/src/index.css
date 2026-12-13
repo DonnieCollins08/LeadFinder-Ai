@@ -1,0 +1,50 @@
+@import "tailwindcss";
+@import "@fontsource-variable/public-sans";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #F7F8F6;
+  --color-surface: #FFFFFF;
+  --color-ink: #18212B;
+  --color-muted: #5B6670;
+  --color-line: #D9DED8;
+  --color-sign: #0B6E4F;      /* highway-sign green: primary accent */
+  --color-sign-ink: #FFFFFF;
+  --color-sign-soft: #E3F1EB;
+  --color-amber: #B87800;     /* signal amber: limits, locked */
+  --color-amber-soft: #FDF2D8;
+  --color-danger: #B42318;
+  --color-danger-soft: #FDECEA;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+}
+.dark {
+  --color-paper: #0F1720;
+  --color-surface: #16212C;
+  --color-ink: #E6EBE8;
+  --color-muted: #98A3AD;
+  --color-line: #2A3743;
+  --color-sign: #2FA37A;
+  --color-sign-ink: #06140E;
+  --color-sign-soft: #123227;
+  --color-amber: #F5B82E;
+  --color-amber-soft: #3A2C0B;
+  --color-danger: #F97066;
+  --color-danger-soft: #3A1513;
+}
+html { background: var(--color-paper); color: var(--color-ink); -webkit-font-smoothing: antialiased; }
+body { font-family: var(--font-sans); font-feature-settings: "tnum" 1, "cv11" 1; line-height: 1.5; }
+:focus-visible { outline: 2px solid var(--color-sign); outline-offset: 2px; border-radius: 3px; }
+::selection { background: var(--color-sign-soft); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+.skeleton { background: linear-gradient(90deg, var(--color-line) 0%, color-mix(in oklab, var(--color-line) 50%, transparent) 50%, var(--color-line) 100%); background-size: 200% 100%; animation: sk 1.2s ease-in-out infinite; border-radius: 4px; }
+@keyframes sk { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+.prose-legal h2 { font-weight: 650; font-size: 1.2rem; margin: 2rem 0 .5rem; }
+.prose-legal p, .prose-legal li { color: var(--color-muted); max-width: 72ch; margin: .5rem 0; }
+.prose-legal ul { list-style: disc; padding-left: 1.25rem; }
+.sentence-select { max-width: 100%; text-overflow: ellipsis; appearance: none; background: transparent; border: none; border-bottom: 2px solid var(--color-sign); color: var(--color-sign); font-weight: 650; padding: 0 1.1rem 0 .15rem; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%230B6E4F'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .2rem center; }
+.sentence-input { max-width: 100%; background: transparent; border: none; border-bottom: 2px solid var(--color-sign); color: var(--color-sign); font-weight: 650; padding: 0 .15rem; min-width: 7ch; }
+.sentence-input::placeholder { color: color-mix(in oklab, var(--color-sign) 55%, transparent); font-weight: 500; }

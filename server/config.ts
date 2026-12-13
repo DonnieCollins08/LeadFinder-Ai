@@ -45,6 +45,7 @@ export function billingMode(): 'stripe' | 'simulated' | 'disabled' {
 export function assertSafeConfig() {
   if (config.nodeEnv === 'production') {
     if (config.sessionSecret.startsWith('dev-only')) throw new Error('SESSION_SECRET must be set in production');
+    if (Number(env.RATE_LIMIT_MULTIPLIER || 1) > 1) throw new Error('RATE_LIMIT_MULTIPLIER is for test environments only');
     if (config.stripeSecretKey.startsWith('sk_live') && env.ALLOW_LIVE_PAYMENTS !== 'yes')
       throw new Error('Live Stripe key detected. Set ALLOW_LIVE_PAYMENTS=yes only after the owner approves live payments.');
   }

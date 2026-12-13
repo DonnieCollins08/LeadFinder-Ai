@@ -18,8 +18,12 @@ export const LIMITS = {
 } as const;
 export const MAX_CONCURRENT_PER_USER = 6;
 
+// Test environments only: RATE_LIMIT_MULTIPLIER relaxes limits for automated test suites.
+const MULT = Math.max(1, Number(process.env.RATE_LIMIT_MULTIPLIER || 1));
+
 export function take(kind: keyof typeof LIMITS, key: string): { ok: boolean; retryAfter: number } {
-  const lim = LIMITS[kind];
+  const base = LIMITS[kind];
+  const lim = { perMinute: base.perMinute * MULT, burst: base.burst * MULT };
   const k = `${kind}:${key}`;
   const now = Date.now();
   const rate = lim.perMinute / 60000;

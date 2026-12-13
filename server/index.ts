@@ -15,7 +15,9 @@ app.get('/sitemap.xml', (c) => c.body(`<?xml version="1.0" encoding="UTF-8"?>\n<
 if (fs.existsSync(dist)) {
   app.use('/assets/*', serveStatic({ root: path.relative(process.cwd(), dist), onFound: (_p, c) => { c.header('Cache-Control', 'public, max-age=31536000, immutable'); } }));
   app.use('*', serveStatic({ root: path.relative(process.cwd(), dist) }));
-  const index = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
-  app.get('*', (c) => c.html(index.replaceAll('__APP_URL__', config.appUrl)));
+  const cached = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  // Production caches the shell; development re-reads it so rebuilds are picked up without a restart.
+  const index = () => (config.nodeEnv === 'production' ? cached : fs.readFileSync(path.join(dist, 'index.html'), 'utf8'));
+  app.get('*', (c) => c.html(index().replaceAll('__APP_URL__', config.appUrl)));
 }
 serve({ fetch: app.fetch, port: config.port }, (i) => console.log(`${config.appName} listening on http://localhost:${i.port}`));

@@ -39,6 +39,8 @@ leadRoutes.get('/businesses/:id', requireUser, limit('detail'), async (c) => {
     await logDenied(u.id, 'view_detail', 'locked', id);
     return c.json({ business: { ...previewOf(row), locked: true }, entitlement: ent, saved: saved || null });
   }
+  // Pro views are recorded (never limited) so "leads you've opened" and the pitch generator include them.
+  if (ent.isPro) await q(`insert into lead_unlocks (user_id, business_id, period_date, plan) values ($1,$2,(now() at time zone $3)::date,'pro') on conflict do nothing`, [u.id, id, u.timezone]);
   const check = ent.isPro ? await latestCheck(id) : null;
   return c.json({
     business: { ...fullOf(row, { detailedAnalysis: ent.isPro }), locked: false, attribution: row.attribution, conflictFlags: row.conflict_flags, firstSeen: row.first_seen_at, lastImported: row.last_imported_at,

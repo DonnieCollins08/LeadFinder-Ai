@@ -38,6 +38,8 @@ export const config = {
   // Optional licensed web-search provider for "no website found" verification.
   braveSearchKey: env.BRAVE_SEARCH_API_KEY || '',
   websiteCheckAllowPrivate: bool(env.WEBSITE_CHECK_ALLOW_PRIVATE, false), // tests only
+  // Cold-call product: hide businesses where we've found a working website. On by default in production.
+  coldCallOnly: bool(env.COLD_CALL_ONLY, (env.NODE_ENV || 'development') === 'production'),
   adminEmails: (env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
 };
 

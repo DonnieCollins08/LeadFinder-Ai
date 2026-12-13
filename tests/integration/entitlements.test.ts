@@ -58,7 +58,7 @@ describe('free plan: 3 leads per day, enforced on the server', () => {
   it('locked lead details never leak contact data, even via direct API calls', async () => {
     const c = await newUser();
     const ids = await businessIds();
-    const withPhone = (await pool.query(`select id, phone from businesses where phone is not null and duplicate_of is null limit 1`)).rows[0];
+    const withPhone = (await pool.query(`select id, phone, name from businesses where phone is not null and duplicate_of is null limit 1`)).rows[0];
     const d = await c.get(`/api/businesses/${withPhone.id}`);
     expect(d.status).toBe(200);
     expect(d.json.business.locked).toBe(true);
@@ -67,6 +67,11 @@ describe('free plan: 3 leads per day, enforced on the server', () => {
     expect(d.json.business.has.phone).toBe(true);
     const s = await c.get('/api/search?location=Toledo,%20MI&radius=50');
     expect(JSON.stringify(s.json.results)).not.toContain(withPhone.phone.slice(2));
+    // Business names stay hidden until unlocked, so a locked lead can't just be looked up.
+    expect(JSON.stringify(d.json)).not.toContain(withPhone.name);
+    for (const r of s.json.results.filter((x: any) => x.locked)) { expect(r.nameHidden).toBe(true); expect(r.name).toContain('name hidden'); }
+    const un = await c.post(`/api/businesses/${withPhone.id}/unlock`);
+    expect(un.json.business?.name ?? (await c.get(`/api/businesses/${withPhone.id}`)).json.business.name).toBe(withPhone.name);
     void ids;
   });
 

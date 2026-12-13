@@ -1,0 +1,26 @@
+name: Verify websites (search harder for "no website" leads)
+on:
+  workflow_dispatch:
+    inputs:
+      limit: { description: "How many businesses to check this run", default: "20000" }
+      state: { description: "Only this state (2 letters), or blank for all", default: "" }
+  schedule:
+    - cron: "17 7 * * 0"   # weekly, Sunday 07:17 UTC: re-checks anything older than 30 days
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      DBPASSWORD: ${{ secrets.DBPASSWORD }}
+      DB_USER: postgres.xljzppaczlhlqukezoag
+      DB_HOST: aws-2-us-east-1.pooler.supabase.com
+      NODE_ENV: production
+      SESSION_SECRET: actions-only-not-used-for-sessions
+      DB_POOL_MAX: "8"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Check websites
+        run: npx tsx scripts/check-websites.ts --limit "${{ inputs.limit || '20000' }}" --state "${{ inputs.state }}" --concurrency 24

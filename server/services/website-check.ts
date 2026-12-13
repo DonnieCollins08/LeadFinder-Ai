@@ -11,6 +11,7 @@ import { q } from '../db';
 import { socialKind } from './normalize';
 import { rescoreBusinesses } from './rescore';
 import { pool } from '../db';
+import { discoverWebsite } from './website-discovery';
 
 export const USER_AGENT = `LeadFinderBot/1.0 (+${config.appUrl}/data-sources)`;
 const TIMEOUT_MS = 8000;
@@ -139,19 +140,28 @@ export function analyzeHtml(html: string, baseUrl: string) {
 
 export type CheckOutcome = Record<string, any> & { status_class: string; evidence: string[] };
 
-export async function checkWebsite(website: string | null, social: Record<string, string>, opts: { searchDiscovery?: (q: string) => Promise<string | null>; name?: string; city?: string | null } = {}): Promise<CheckOutcome> {
+export async function checkWebsite(website: string | null, social: Record<string, string>, opts: { searchDiscovery?: (q: string) => Promise<string | null>; name?: string; city?: string | null; state?: string | null; phone?: string | null; guessDomains?: boolean } = {}): Promise<CheckOutcome> {
   const evidence: string[] = [];
   if (!website) {
-    if (opts.searchDiscovery && opts.name) {
-      const found = await opts.searchDiscovery(`${opts.name} ${opts.city || ''}`.trim()).catch(() => null);
-      if (found) { evidence.push(`Website discovered via licensed search provider: ${found}`); website = found; }
-      else {
-        evidence.push('No website listed in OpenStreetMap.', 'Licensed web search returned no matching independent website.');
-        return { status_class: Object.keys(social).length ? 'social_only' : 'no_website_found', evidence, social_links: social };
-      }
-    } else {
-      evidence.push('No website listed in OpenStreetMap. No web-search provider configured, so absence is unverified.');
+    if (!opts.name) {
+      evidence.push('No website listed in OpenStreetMap.');
       return { status_class: Object.keys(social).length ? 'social_only' : 'unknown', evidence, social_links: social };
+    }
+    let tried: string[] = [];
+    if (opts.guessDomains !== false) {
+      const d = await discoverWebsite({ name: opts.name, city: opts.city, state: opts.state, phone: opts.phone }).catch(() => ({ url: null, tried: [] as string[] }));
+      tried = d.tried;
+      if (d.url) { evidence.push(`Website found at ${d.url} (homepage matches this business).`); website = d.url; }
+    }
+    if (!website && opts.searchDiscovery) {
+      const found = await opts.searchDiscovery(`${opts.name} ${opts.city || ''}`.trim()).catch(() => null);
+      if (found) { evidence.push(`Website found via web search: ${found}`); website = found; }
+    }
+    if (!website) {
+      evidence.push('No website listed in OpenStreetMap.');
+      if (tried.length) evidence.push(`Checked ${tried.length} likely web addresses (e.g. ${tried.slice(0, 3).join(', ')}); none belonged to this business.`);
+      if (opts.searchDiscovery) evidence.push('Web search found no matching independent website.');
+      return { status_class: Object.keys(social).length ? 'social_only' : 'no_website_found', evidence, social_links: social, tried_domains: tried };
     }
   }
   let u: URL;
@@ -195,9 +205,9 @@ export async function braveDiscovery(query: string): Promise<string | null> {
 }
 
 export async function runCheckForBusiness(businessId: number) {
-  const b = (await pool.query(`select id, name, city, website, social from businesses where id=$1`, [businessId])).rows[0];
+  const b = (await pool.query(`select id, name, city, state, phone, website, social from businesses where id=$1`, [businessId])).rows[0];
   if (!b) throw new Error('not found');
-  const o = await checkWebsite(b.website, b.social || {}, { name: b.name, city: b.city, searchDiscovery: config.braveSearchKey ? braveDiscovery : undefined });
+  const o = await checkWebsite(b.website, b.social || {}, { name: b.name, city: b.city, state: b.state, phone: b.phone, guessDomains: !config.websiteCheckAllowPrivate || process.env.WEBSITE_GUESS === 'yes', searchDiscovery: config.braveSearchKey ? braveDiscovery : undefined });
   await q(`insert into website_checks (business_id, url, final_url, status_class, http_status, https, https_redirect, has_viewport, load_ms, bytes, title,
       meta_description, has_h1, has_booking, has_ordering, has_contact_info, broken_links, links_checked, accessibility, social_links, evidence, error)
     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,

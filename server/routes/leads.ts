@@ -16,7 +16,8 @@ leadRoutes.get('/search', requireUser, limit('search'), async (c) => {
   const u = c.get('user')!;
   const p = parseQuery(c, searchSchema);
   const ent = await getEntitlement(u, c.req.header('x-return-to') ? safeReturnTo(c.req.header('x-return-to')) : undefined);
-  const r = await searchBusinesses(p);
+  // Free users can't match on business names (it would let them guess hidden names).
+  const r = await searchBusinesses(p, { matchNames: ent.isPro });
   const unlocked = ent.isPro ? null : await unlockedSet(u.id, r.results.map((x: any) => x.id));
   const saved = new Set((await q<{ business_id: number }>(`select business_id from saved_prospects where user_id=$1 and business_id = any($2::bigint[])`, [u.id, r.results.map((x: any) => x.id)])).map((x) => x.business_id));
   const results = r.results.map((row: any) => {

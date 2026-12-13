@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { one, q } from '../db';
+import { config } from '../config';
 import { formatPhone } from './normalize';
 import { OPPORTUNITY_LABELS, primaryServiceSuggestion, SERVICES } from './scoring';
 
@@ -71,7 +72,7 @@ export async function resolveLocation(p: SearchParams): Promise<{ center: Center
 
 type Row = Record<string, any>;
 
-export async function searchBusinesses(p: SearchParams) {
+export async function searchBusinesses(p: SearchParams, opts: { matchNames?: boolean } = {}) {
   const t0 = Date.now();
   const where: string[] = ['b.is_active', 'b.removed_at is null', 'b.duplicate_of is null'];
   const args: unknown[] = [];
@@ -92,17 +93,26 @@ export async function searchBusinesses(p: SearchParams) {
   if (p.category.length) where.push(`b.category_slug = any(${arg(p.category)}::text[])`);
   if (p.keyword) {
     const kw = arg(`%${p.keyword.replace(/[%_\\]/g, (m) => '\\' + m)}%`);
-    where.push(`(b.name ilike ${kw} or b.raw_category ilike ${kw} or b.category_slug in (select slug from industry_categories where name ilike ${kw} or exists (select 1 from unnest(keywords) k where k ilike ${kw} or ${arg(p.keyword.toLowerCase())} ilike '%' || k || '%')))`);
+    where.push(`(${opts.matchNames === false ? 'false' : `b.name ilike ${kw}`} or b.raw_category ilike ${kw} or b.category_slug in (select slug from industry_categories where name ilike ${kw} or exists (select 1 from unnest(keywords) k where k ilike ${kw} or ${arg(p.keyword.toLowerCase())} ilike '%' || k || '%')))`);
   }
   if (p.service && SERVICES.some((s) => s.slug === p.service)) where.push(`${arg(p.service)} = any(s.services)`);
-  if (p.websiteStatus.length) where.push(`s.website_status = any(${arg(p.websiteStatus)}::text[])`);
+  // Cold-call mode: hide businesses whose website we found ourselves (they're no longer prospects).
+  if (config.coldCallOnly) where.push(`s.website_status <> 'verified'`);
+  if (p.websiteStatus.length) {
+    // "No website found" also covers listings with no website that haven't been re-checked yet.
+    const extra = p.websiteStatus.includes('no_website_found') ? ` or (s.website_status = 'unknown' and b.website is null)` : '';
+    where.push(`(s.website_status = any(${arg(p.websiteStatus)}::text[])${extra})`);
+  }
   for (const c of p.contact) {
     if (c === 'phone') where.push('b.phone is not null');
     if (c === 'email') where.push('b.email is not null');
     if (c === 'website') where.push('b.website is not null');
     if (c === 'social') where.push(`b.social <> '{}'::jsonb`);
   }
-  if (p.opportunity.length) where.push(`s.opportunity_codes && ${arg(p.opportunity)}::text[]`);
+  if (p.opportunity.length) {
+    const ops = p.opportunity.includes('no_website_found') || p.opportunity.includes('no_website_listed') ? [...new Set([...p.opportunity, 'no_website_found', 'no_website_listed'])] : p.opportunity;
+    where.push(`s.opportunity_codes && ${arg(ops)}::text[]`);
+  }
   if (p.minScore !== undefined) where.push(`s.score >= ${arg(p.minScore)}`);
   if (p.freshnessDays) where.push(`greatest(b.source_timestamp, b.last_verified_at) >= now() - make_interval(days => ${arg(Math.round(p.freshnessDays))})`);
 
@@ -138,10 +148,11 @@ export async function searchBusinesses(p: SearchParams) {
 
 const freshness = (r: Row) => [r.source_timestamp, r.last_verified_at].filter(Boolean).map((d: any) => new Date(d)).sort((a, b) => +b - +a)[0] || null;
 
-/** Summary visible to every signed-in user: never includes contact values or street address. */
+/** Summary visible to every signed-in user: never includes the business name, contact values or
+ *  street address, so a locked lead can't simply be looked up and called. */
 export function previewOf(r: Row) {
   return {
-    id: r.id, name: r.name, category: r.category_slug, categoryName: r.category_name, city: r.city, state: r.state,
+    id: r.id, name: `${r.category_name || 'Local business'} (name hidden)`, nameHidden: true, category: r.category_slug, categoryName: r.category_name, city: r.city, state: r.state,
     distanceMi: r.distance_mi == null ? null : Math.round(r.distance_mi * 10) / 10,
     score: r.score, confidence: r.confidence, websiteStatus: r.website_status,
     opportunities: (r.opportunity_codes || []).map((c: string) => ({ code: c, label: OPPORTUNITY_LABELS[c] || c })),
@@ -156,7 +167,7 @@ export function fullOf(r: Row, opts: { detailedAnalysis: boolean }) {
   const ops = (r.opportunities || []) as any[];
   const suggestion = primaryServiceSuggestion(r.opportunity_codes || []);
   return {
-    ...previewOf(r),
+    ...previewOf(r), name: r.name, nameHidden: false,
     address: { line: r.address_line, city: r.city, state: r.state, postcode: r.postcode },
     lat: r.lat, lon: r.lon,
     phone: r.phone, phoneDisplay: formatPhone(r.phone), email: r.email, website: r.website, social: r.social || {},

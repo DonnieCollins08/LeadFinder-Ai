@@ -1,7 +1,8 @@
-name: OSM business extract (Michigan + Ohio)
+name: OSM business extract (all US states)
 
-# Downloads Geofabrik regional extracts, keeps only named business features,
-# and commits the compact result to data/processed/. Runs on demand and monthly.
+# Downloads every US state extract from Geofabrik (OpenStreetMap, ODbL), keeps only named
+# business features + populated places, and publishes the compact results to the
+# `data` branch (force-pushed, so repository history stays small). Runs on demand and monthly.
 on:
   workflow_dispatch:
   schedule:
@@ -13,24 +14,71 @@ permissions:
 jobs:
   extract:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        state:
+          - { slug: alabama, code: AL }
+          - { slug: alaska, code: AK }
+          - { slug: arizona, code: AZ }
+          - { slug: arkansas, code: AR }
+          - { slug: california, code: CA }
+          - { slug: colorado, code: CO }
+          - { slug: connecticut, code: CT }
+          - { slug: delaware, code: DE }
+          - { slug: district-of-columbia, code: DC }
+          - { slug: florida, code: FL }
+          - { slug: georgia, code: GA }
+          - { slug: hawaii, code: HI }
+          - { slug: idaho, code: ID }
+          - { slug: illinois, code: IL }
+          - { slug: indiana, code: IN }
+          - { slug: iowa, code: IA }
+          - { slug: kansas, code: KS }
+          - { slug: kentucky, code: KY }
+          - { slug: louisiana, code: LA }
+          - { slug: maine, code: ME }
+          - { slug: maryland, code: MD }
+          - { slug: massachusetts, code: MA }
+          - { slug: michigan, code: MI }
+          - { slug: minnesota, code: MN }
+          - { slug: mississippi, code: MS }
+          - { slug: missouri, code: MO }
+          - { slug: montana, code: MT }
+          - { slug: nebraska, code: NE }
+          - { slug: nevada, code: NV }
+          - { slug: new-hampshire, code: NH }
+          - { slug: new-jersey, code: NJ }
+          - { slug: new-mexico, code: NM }
+          - { slug: new-york, code: NY }
+          - { slug: north-carolina, code: NC }
+          - { slug: north-dakota, code: ND }
+          - { slug: ohio, code: OH }
+          - { slug: oklahoma, code: OK }
+          - { slug: oregon, code: OR }
+          - { slug: pennsylvania, code: PA }
+          - { slug: rhode-island, code: RI }
+          - { slug: south-carolina, code: SC }
+          - { slug: south-dakota, code: SD }
+          - { slug: tennessee, code: TN }
+          - { slug: texas, code: TX }
+          - { slug: utah, code: UT }
+          - { slug: vermont, code: VT }
+          - { slug: virginia, code: VA }
+          - { slug: washington, code: WA }
+          - { slug: west-virginia, code: WV }
+          - { slug: wisconsin, code: WI }
+          - { slug: wyoming, code: WY }
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install osmium==4.*
-      - name: Download Geofabrik extracts
-        run: |
-          mkdir -p raw data/processed
-          for s in michigan ohio; do
-            curl -fsSL -o raw/$s.osm.pbf https://download.geofabrik.de/north-america/us/$s-latest.osm.pbf
-            curl -fsSL -o raw/$s.state.txt https://download.geofabrik.de/north-america/us/$s-updates/state.txt || true
-          done
-          ls -la raw
+      - run: pip install "osmium==4.*"
       - name: Write extractor
         run: |
-          mkdir -p ingest
+          mkdir -p ingest out
           cat > ingest/extract_osm_pois.py <<'PYEOF'
           #!/usr/bin/env python3
           """Extract business points of interest from an OpenStreetMap .osm.pbf extract.
@@ -150,21 +198,44 @@ jobs:
           if __name__ == "__main__":
               main()
           PYEOF
-      - name: Extract businesses
+      - name: Download and extract ${{ matrix.state.code }}
         run: |
-          python ingest/extract_osm_pois.py raw/michigan.osm.pbf data/processed/MI.ndjson.gz MI
-          python ingest/extract_osm_pois.py raw/ohio.osm.pbf data/processed/OH.ndjson.gz OH
+          curl -fsSL --retry 3 -o state.osm.pbf https://download.geofabrik.de/north-america/us/${{ matrix.state.slug }}-latest.osm.pbf
+          curl -fsSL -o state.txt https://download.geofabrik.de/north-america/us/${{ matrix.state.slug }}-updates/state.txt || true
+          python ingest/extract_osm_pois.py state.osm.pbf out/${{ matrix.state.code }}.ndjson.gz ${{ matrix.state.code }}
+          echo "${{ matrix.state.code }} $(grep -h timestamp state.txt 2>/dev/null)" > out/${{ matrix.state.code }}.state
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extract-${{ matrix.state.code }}
+          path: out/
+          retention-days: 5
+
+  publish:
+    needs: extract
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: extract-*
+          merge-multiple: true
+      - name: Publish to data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site/processed && cp artifacts/*.ndjson.gz site/processed/
           {
-            echo "source=Geofabrik OpenStreetMap extracts (michigan-latest, ohio-latest)"
+            echo "source=Geofabrik OpenStreetMap extracts (US states)"
             echo "license=ODbL-1.0 (c) OpenStreetMap contributors"
             echo "extracted_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            for s in michigan ohio; do echo "$s.state: $(grep -h timestamp raw/$s.state.txt 2>/dev/null)"; done
-          } > data/processed/MANIFEST.txt
-          ls -la data/processed
-      - name: Commit result
-        run: |
+            echo "states=$(ls site/processed/*.ndjson.gz | wc -l)"
+            cat artifacts/*.state 2>/dev/null
+          } > site/processed/MANIFEST.txt
+          cd site
+          git init -q -b data
           git config user.name "leadfinder-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/processed
-          git commit -m "data: refresh MI/OH OSM business extract" || echo "no changes"
-          git push
+          git add -A && git commit -qm "data: US OSM business extract $(date -u +%Y-%m-%d)"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" data
+          ls -la processed

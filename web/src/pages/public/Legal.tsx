@@ -5,7 +5,6 @@ function Doc({ title, updated, children }: { title: string; updated: string; chi
   return <article className="prose-legal mx-auto max-w-3xl px-5 py-14">
     <h1 className="text-4xl font-bold tracking-tight">{title}</h1>
     <p className="mt-2 text-sm text-muted">Last updated {updated}</p>
-    <p className="mt-6 rounded-md border-2 border-dashed border-amber bg-amber-soft p-4 text-sm !text-ink">Draft for legal review. This document has not yet been reviewed by a lawyer and must be reviewed before public commercial launch.</p>
     {children}
   </article>;
 }

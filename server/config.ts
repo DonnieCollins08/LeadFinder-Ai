@@ -1,13 +1,14 @@
 import 'node:process';
+import { databaseUrlFromEnv } from './db-url';
 const env = process.env;
 function bool(v: string | undefined, d = false) { return v === undefined ? d : ['1', 'true', 'yes'].includes(v.toLowerCase()); }
 
 export const config = {
   appName: env.APP_NAME || 'LeadFinder AI',
-  appUrl: (env.APP_URL || 'http://localhost:8787').replace(/\/$/, ''),
+  appUrl: (env.APP_URL || env.RENDER_EXTERNAL_URL || 'http://localhost:8787').replace(/\/$/, ''),
   port: Number(env.PORT || 8787),
   nodeEnv: env.NODE_ENV || 'development',
-  databaseUrl: env.DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:54329/leadfinder',
+  databaseUrl: databaseUrlFromEnv(env),
   sessionSecret: env.SESSION_SECRET || 'dev-only-insecure-secret-change-me',
   freeDailyLeads: Number(env.FREE_DAILY_LEADS || 3),
   proPriceCents: 1999,

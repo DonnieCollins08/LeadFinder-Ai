@@ -46,3 +46,9 @@ _Last updated: 2026-12-13 13:10 ET — redesign shipped, code pushed to GitHub._
 - Playwright uses the system Chrome (`channel: 'chrome'`); browser downloads were blocked.
 - download.geofabrik.de and overpass-api.de were still blocked in the 2026-12-13 session even with "Any website" enabled (setting likely applies to new chats only). Data arrives through the GitHub Action.
 - Run the e2e server with `RATE_LIMIT_MULTIPLIER=50` (test-only; refused in production).
+
+## Update 2026-12-13: Supabase + free Render test site
+- Supabase loaded via `load-database.yml` (michigan-ohio): MI 5,736 + OH 4,026 = 9,762 leads.
+- Owner approved a free Render test deploy. `render.yaml` now uses `plan: free` and simulated checkout only, with no Stripe keys.
+- The DB link is built from `DBPASSWORD` + `DB_USER` + `DB_HOST` (`server/db-url.ts`) when `DATABASE_URL` isn't set.
+- Free plan sleeps after 15 min idle. Emails are logged to the DB, not sent, so password reset emails won't arrive yet.

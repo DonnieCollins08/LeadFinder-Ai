@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
-const url = process.env.DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:54329/leadfinder';
+import { databaseUrlFromEnv } from '../server/db-url';
+const url = databaseUrlFromEnv();
 const supabase = process.argv.includes('--supabase');
 const reset = process.argv.includes('--reset');
 const c = new pg.Client({ connectionString: url, ssl: /supabase|sslmode=require/.test(url) ? { rejectUnauthorized: false } : undefined });

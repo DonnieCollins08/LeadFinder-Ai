@@ -1,28 +1,27 @@
-# Render Blueprint (managed hosting). Pair with Supabase or any Postgres via DATABASE_URL.
+# Render Blueprint. Free test site: simulated checkout only (no Stripe keys, no real payments).
+# Data lives in Supabase; the link is built from DBPASSWORD + DB_USER + DB_HOST.
 services:
   - type: web
     name: leadfinder-ai
     runtime: node
-    plan: starter
-    buildCommand: npm ci && npm run build
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npx tsx scripts/migrate.ts && npm start
     healthCheckPath: /api/health
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: NODE_ENV
         value: production
-      - key: DATABASE_URL
-        sync: false
-      - key: APP_URL
+      - key: DB_USER
+        value: postgres.xljzppaczlhlqukezoag
+      - key: DB_HOST
+        value: aws-2-us-east-1.pooler.supabase.com
+      - key: DBPASSWORD
         sync: false
       - key: SESSION_SECRET
         generateValue: true
-      - key: STRIPE_SECRET_KEY
-        sync: false
-      - key: STRIPE_WEBHOOK_SECRET
-        sync: false
-      - key: STRIPE_PRICE_ID_PRO
-        sync: false
-      - key: STRIPE_PRICE_ID_BUSINESS
-        sync: false
-      - key: ADMIN_EMAILS
-        sync: false
+      - key: ALLOW_SIMULATED_BILLING
+        value: "true"
+      - key: DB_POOL_MAX
+        value: "5"

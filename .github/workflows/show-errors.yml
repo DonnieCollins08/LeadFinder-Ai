@@ -1,0 +1,15 @@
+name: Show recent server errors
+on: workflow_dispatch
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    env:
+      DBPASSWORD: ${{ secrets.DBPASSWORD }}
+      DB_USER: postgres.xljzppaczlhlqukezoag
+      DB_HOST: aws-2-us-east-1.pooler.supabase.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx scripts/show-errors.ts
